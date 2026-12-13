@@ -373,7 +373,7 @@ function AssignDialog({
             { value: '', label: users.length ? 'Choose a user…' : 'No matches' },
             ...users.map((user) => ({
               value: user.id,
-              label: `${user.name} · ${user.email}${user.verification === 'verified' ? '' : ` · ${user.verification}`}`,
+              label: `${user.name} · ${user.email}`,
             })),
           ]}
         />
@@ -789,7 +789,6 @@ export function DepositAddressManager() {
                 <Thead>
                   <Tr>
                     <Th>User</Th>
-                    <Th>Verification</Th>
                     <Th>Joined</Th>
                     <Th numeric>Actions</Th>
                   </Tr>
@@ -800,11 +799,6 @@ export function DepositAddressManager() {
                       <Td>
                         <span className="text-ink">{user.name}</span>
                         <span className="block text-xs text-muted">{user.email}</span>
-                      </Td>
-                      <Td>
-                        <Badge tone={user.kycStatus === 'verified' ? 'success' : 'neutral'}>
-                          {user.kycStatus}
-                        </Badge>
                       </Td>
                       <Td className="text-muted">{formatDate(user.joined)}</Td>
                       <Td numeric>

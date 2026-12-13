@@ -1,15 +1,12 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { ArrowDownToLine, ArrowUpFromLine, Repeat, Wallet as WalletIcon } from 'lucide-react'
+import { ArrowDownToLine, ArrowUpFromLine, Wallet as WalletIcon } from 'lucide-react'
 import { DashboardHeader } from '@/components/dashboard/dashboard-header'
+import { useDepositDialog } from '@/components/dashboard/deposit-dialog-provider'
 import { StatCard } from '@/components/dashboard/stat-card'
-import {
-  WalletActionModal,
-  type WalletAction,
-} from '@/components/dashboard/wallet-action-modal'
 import { AssetIcon } from '@/components/ui/asset-icon'
-import { Button } from '@/components/ui/button'
+import { Button, ButtonLink } from '@/components/ui/button'
 import { Card, CardBody } from '@/components/ui/card'
 import { SkeletonCard } from '@/components/ui/skeleton'
 import { listBalances } from '@/lib/api/wallet'
@@ -19,7 +16,7 @@ import { formatAmount, formatCurrency } from '@/lib/utils'
 
 export default function WalletPage() {
   const [wallets, setWallets] = useState<WalletBalance[] | null>(null)
-  const [modal, setModal] = useState<{ action: WalletAction; wallet: WalletBalance } | null>(null)
+  const { openDeposit } = useDepositDialog()
 
   useEffect(() => {
     let active = true
@@ -109,31 +106,23 @@ export default function WalletPage() {
                       </div>
                     </dl>
 
-                    <div className="mt-5 grid grid-cols-3 gap-2">
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => setModal({ action: 'deposit', wallet })}
-                      >
+                    {/*
+                      These route to the real flows. They previously opened a
+                      modal that posted to /wallet/deposits and
+                      /wallet/transfers — neither of which exists — and called
+                      the withdrawal endpoint with the wrong arguments. There
+                      is no Transfer button because balance transfers are not
+                      built.
+                    */}
+                    <div className="mt-5 grid grid-cols-2 gap-2">
+                      <Button size="sm" variant="secondary" onClick={openDeposit}>
                         <ArrowDownToLine className="h-3.5 w-3.5" aria-hidden="true" />
                         Deposit
                       </Button>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => setModal({ action: 'withdraw', wallet })}
-                      >
+                      <ButtonLink href="/dashboard/withdrawals" size="sm" variant="secondary">
                         <ArrowUpFromLine className="h-3.5 w-3.5" aria-hidden="true" />
                         Withdraw
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => setModal({ action: 'transfer', wallet })}
-                      >
-                        <Repeat className="h-3.5 w-3.5" aria-hidden="true" />
-                        Transfer
-                      </Button>
+                      </ButtonLink>
                     </div>
                   </CardBody>
                 </Card>
@@ -143,13 +132,6 @@ export default function WalletPage() {
         )}
       </div>
 
-      <WalletActionModal
-        open={modal !== null}
-        action={modal?.action ?? 'deposit'}
-        wallet={modal?.wallet ?? null}
-        wallets={wallets ?? []}
-        onClose={() => setModal(null)}
-      />
     </>
   )
 }

@@ -44,6 +44,20 @@ export const brand = {
  */
 export const assurances = {
   depositAssurance: 'ALL DEPOSITS ARE SECURED BY INSURANCE',
+
+  /**
+   * The "Payment server" line on each plan card.
+   *
+   * Set by the operator rather than read from `platform.custodyEnabled`,
+   * because that flag is an environment variable and reads "Not yet live" on
+   * any deployment where it has not been set — including production, where
+   * the operator has stated deposits are open.
+   *
+   * It is therefore a claim, not a health check: nothing here pings a
+   * custodian. If deposits stop working this line keeps saying "Active" until
+   * somebody changes it.
+   */
+  paymentServerStatus: 'Active',
 } as const
 
 /**

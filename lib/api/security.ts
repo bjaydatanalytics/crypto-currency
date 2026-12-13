@@ -46,29 +46,3 @@ export async function listLoginHistory(): Promise<{ events: LoginEvent[] }> {
 /* ------------------------------------------------------------------ */
 /* Two-factor authentication                                           */
 /* ------------------------------------------------------------------ */
-
-export interface TwoFactorSetup {
-  /** Shown once, for manual entry when a QR code cannot be scanned. */
-  secret: string
-  otpauthUrl: string
-  /** Data URI. */
-  qrCode: string
-}
-
-/** Begins enrolment. 2FA is NOT active until `confirmTwoFactor` succeeds. */
-export async function startTwoFactor(): Promise<TwoFactorSetup> {
-  return request('/auth/two-factor', { method: 'POST' })
-}
-
-export async function confirmTwoFactor(code: string): Promise<{
-  enabled: boolean
-  recoveryCodes: string[]
-  message: string
-}> {
-  return request('/auth/two-factor', { method: 'PUT', body: { code } })
-}
-
-/** Requires the password again — a live session alone must not disable 2FA. */
-export async function disableTwoFactor(password: string): Promise<{ message: string }> {
-  return request('/auth/two-factor', { method: 'DELETE', body: { password } })
-}

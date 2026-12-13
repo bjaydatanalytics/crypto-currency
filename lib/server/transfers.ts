@@ -256,6 +256,17 @@ export async function creditConfirmedDeposit(
   // Only on the call that actually transitioned the row, so a repeated credit
   // attempt does not email the customer twice about one deposit.
   if (updated.length > 0) {
+    /**
+     * Referral commission, if this is their first credited deposit.
+     *
+     * Deliberately after the deposit is committed and never allowed to throw:
+     * the customer's funds are already theirs, and an unpayable commission
+     * must not unwind that. `payReferralCommission` swallows and logs its own
+     * failures for the same reason.
+     */
+    const { payReferralCommission } = await import('./referrals')
+    await payReferralCommission(depositId)
+
     const [owner] = await db
       .select({ email: users.email })
       .from(users)

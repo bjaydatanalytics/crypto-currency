@@ -20,8 +20,6 @@ export interface User {
   email: string
   avatarUrl?: string
   role: UserRole
-  verification: VerificationStatus
-  twoFactorEnabled: boolean
   createdAt: string
   lastLoginAt?: string
   country?: string
@@ -273,7 +271,6 @@ export interface AdminUserRow {
   id: string
   name: string
   email: string
-  verification: VerificationStatus
   status: 'active' | 'suspended'
   joined: string
 }

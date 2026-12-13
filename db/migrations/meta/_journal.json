@@ -50,6 +50,20 @@
       "when": 1794020123132,
       "tag": "0006_uneven_solo",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797001139869,
+      "tag": "0007_exotic_roxanne_simpson",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797172424628,
+      "tag": "0008_thin_maestro",
+      "breakpoints": true
     }
   ]
 }

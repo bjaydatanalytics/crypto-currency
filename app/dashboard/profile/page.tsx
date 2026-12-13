@@ -159,7 +159,6 @@ export default function ProfilePage() {
                   <h2 className="text-xl font-semibold text-ink">
                     {user.firstName} {user.lastName}
                   </h2>
-                  <StatusBadge status={user.verification} />
                 </div>
                 <p className="mt-1 truncate text-sm text-muted">{user.email}</p>
                 <p className="mt-0.5 text-xs text-muted">
@@ -239,28 +238,6 @@ export default function ProfilePage() {
           </Card>
 
           <div className="space-y-4">
-            {/* ---------- Verification ---------- */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Verification</CardTitle>
-              </CardHeader>
-              <CardBody>
-                <div className="flex items-start gap-3">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-elevate/[0.03] text-accent">
-                    <BadgeCheck className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <div>
-                    <StatusBadge status={user.verification} />
-                    <p className="mt-2.5 text-sm leading-relaxed text-muted">
-                      {user.verification === 'verified'
-                        ? 'Your identity is verified. You can deposit and withdraw.'
-                        : 'Identity verification is required before depositing or withdrawing. The documents needed depend on your jurisdiction.'}
-                    </p>
-                  </div>
-                </div>
-              </CardBody>
-            </Card>
-
             {/* ---------- Security shortcut ---------- */}
             <Card>
               <CardHeader>
@@ -272,14 +249,9 @@ export default function ProfilePage() {
                     <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                   </span>
                   <div className="min-w-0">
-                    <p className="text-sm text-ink">
-                      Two-factor authentication is{' '}
-                      <span className={user.twoFactorEnabled ? 'text-positive' : 'text-warn'}>
-                        {user.twoFactorEnabled ? 'on' : 'off'}
-                      </span>
-                    </p>
+                    <p className="text-sm text-ink">Account security</p>
                     <p className="mt-1.5 text-sm leading-relaxed text-muted">
-                      Manage 2FA, your password and active sessions.
+                      Change your password and review active sessions.
                     </p>
                     <Link
                       href="/dashboard/security"

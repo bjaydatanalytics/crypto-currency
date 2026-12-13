@@ -1,72 +1,50 @@
-import { desc, eq, sql } from 'drizzle-orm'
-import { db } from '@/db'
-import { ledgerAccounts, ledgerEntries, ledgerTransactions } from '@/db/ledger-schema'
 import { ok, withErrorHandling } from '@/lib/server/api'
 import { requireUser } from '@/lib/server/guard'
+import {
+  listUserTransactions,
+  REMARKS,
+  type Direction,
+  type Remark,
+  type WalletView,
+} from '@/lib/server/transactions'
 
 /**
- * Transaction history, read from the ledger.
+ * The signed-in customer's transaction history.
  *
- * Every row here is backed by immutable ledger entries, so the history and the
- * balance are the same data viewed two ways and cannot disagree. Internal
- * lock/unlock movements are excluded — they are bookkeeping, not something the
- * customer did.
+ * Filters are applied in SQL by `listUserTransactions`, so `total` counts the
+ * filtered set and paging stays consistent between requests.
+ *
+ * Unrecognised filter values fall back to "no filter" rather than erroring. A
+ * stale bookmark or a hand-edited query string should show the unfiltered
+ * history, not a failure.
  */
 export const GET = withErrorHandling(async (request: Request) => {
   const guard = await requireUser()
   if (!guard.ok) return guard.response
 
-  const url = new URL(request.url)
-  const page = Math.max(1, Number(url.searchParams.get('page') ?? '1') || 1)
-  const pageSize = Math.min(100, Math.max(1, Number(url.searchParams.get('pageSize') ?? '10') || 10))
+  const params = new URL(request.url).searchParams
 
-  const rows = await db
-    .select({
-      id: ledgerTransactions.id,
-      type: ledgerTransactions.type,
-      description: ledgerTransactions.description,
-      createdAt: ledgerTransactions.createdAt,
-      assetId: ledgerEntries.assetId,
-      amount: ledgerEntries.amount,
-    })
-    .from(ledgerEntries)
-    .innerJoin(ledgerAccounts, eq(ledgerEntries.accountId, ledgerAccounts.id))
-    .innerJoin(ledgerTransactions, eq(ledgerEntries.transactionId, ledgerTransactions.id))
-    .where(
-      sql`${ledgerAccounts.userId} = ${guard.user.id}
-          and ${ledgerAccounts.type} = 'user_available'
-          and ${ledgerTransactions.type} not in ('withdrawal_lock', 'withdrawal_unlock')`,
-    )
-    .orderBy(desc(ledgerTransactions.createdAt))
-    .limit(pageSize)
-    .offset((page - 1) * pageSize)
+  const walletRaw = params.get('wallet')
+  const wallet: WalletView =
+    walletRaw === 'deposit' || walletRaw === 'interest' ? walletRaw : 'all'
 
-  const [totals] = await db
-    .select({ value: sql<number>`count(*)::int` })
-    .from(ledgerEntries)
-    .innerJoin(ledgerAccounts, eq(ledgerEntries.accountId, ledgerAccounts.id))
-    .innerJoin(ledgerTransactions, eq(ledgerEntries.transactionId, ledgerTransactions.id))
-    .where(
-      sql`${ledgerAccounts.userId} = ${guard.user.id}
-          and ${ledgerAccounts.type} = 'user_available'
-          and ${ledgerTransactions.type} not in ('withdrawal_lock', 'withdrawal_unlock')`,
-    )
+  const directionRaw = params.get('direction')
+  const direction: Direction =
+    directionRaw === 'plus' || directionRaw === 'minus' ? directionRaw : 'all'
 
-  return ok({
-    items: rows.map((row) => ({
-      id: row.id,
-      type: row.type,
-      assetId: row.assetId,
-      symbol: row.assetId.toUpperCase(),
-      // Sign comes from the ledger entry: negative left the account.
-      amount: row.amount,
-      direction: row.amount.startsWith('-') ? 'out' : 'in',
-      description: row.description,
-      status: 'completed' as const,
-      date: row.createdAt.toISOString(),
-    })),
-    page,
-    pageSize,
-    total: totals?.value ?? 0,
-  })
+  const remarkRaw = params.get('remark')
+  const remark: Remark | 'any' =
+    remarkRaw && remarkRaw in REMARKS ? (remarkRaw as Remark) : 'any'
+
+  return ok(
+    await listUserTransactions({
+      userId: guard.user.id,
+      search: params.get('search') ?? undefined,
+      wallet,
+      direction,
+      remark,
+      page: Number(params.get('page') ?? '1') || 1,
+      pageSize: Number(params.get('pageSize') ?? '15') || 15,
+    }),
+  )
 })

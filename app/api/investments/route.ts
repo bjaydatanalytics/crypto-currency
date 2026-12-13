@@ -7,7 +7,7 @@ import {
   parseBody,
   withErrorHandling,
 } from '@/lib/server/api'
-import { requireKycVerified, requireUser } from '@/lib/server/guard'
+import { requireUser } from '@/lib/server/guard'
 import { InvestmentError, listUserInvestments, subscribeToPlan } from '@/lib/server/investments'
 import { getRequestContext } from '@/lib/server/session'
 import { investmentQuerySchema, subscribeToPlanSchema } from '@/lib/server/validation'
@@ -36,7 +36,7 @@ export const GET = withErrorHandling(async (request: Request) => {
  * a later plan edit cannot change what was agreed.
  */
 export const POST = withErrorHandling(async (request: Request) => {
-  const guard = await requireKycVerified()
+  const guard = await requireUser()
   if (!guard.ok) return guard.response
 
   const body = await parseBody(request, subscribeToPlanSchema)

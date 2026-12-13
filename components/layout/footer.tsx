@@ -1,16 +1,19 @@
 import Link from 'next/link'
 import { Github, Linkedin, Send, Twitter } from 'lucide-react'
 import { Logo } from '@/components/brand/logo'
-import { brand, companyInfo, footerNav, hasCompanyInfo } from '@/lib/config'
+import { brand as siteConfig, companyInfo, footerNav, hasCompanyInfo } from '@/lib/config'
+import { getBrand } from '@/lib/server/site-settings'
 
 const socials = [
-  { label: 'X (Twitter)', href: brand.social.x, Icon: Twitter },
-  { label: 'LinkedIn', href: brand.social.linkedin, Icon: Linkedin },
-  { label: 'GitHub', href: brand.social.github, Icon: Github },
-  { label: 'Telegram', href: brand.social.telegram, Icon: Send },
+  { label: 'X (Twitter)', href: siteConfig.social.x, Icon: Twitter },
+  { label: 'LinkedIn', href: siteConfig.social.linkedin, Icon: Linkedin },
+  { label: 'GitHub', href: siteConfig.social.github, Icon: Github },
+  { label: 'Telegram', href: siteConfig.social.telegram, Icon: Send },
 ]
 
-export function Footer() {
+export async function Footer() {
+  const brand = await getBrand()
+
   return (
     <footer className="border-t border-line bg-base-800">
       <div className="container-x py-14 lg:py-16">

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { getBrand } from '@/lib/server/site-settings'
 import { Compass, Eye, Scale, Users } from 'lucide-react'
 import { PageHeader } from '@/components/layout/page-header'
 import { Cta } from '@/components/marketing/cta'
@@ -6,12 +7,16 @@ import { HowItWorks } from '@/components/marketing/how-it-works'
 import { Card } from '@/components/ui/card'
 import { Reveal, RevealGroup, RevealItem } from '@/components/ui/reveal'
 import { Section, SectionHeading } from '@/components/ui/section'
-import { brand, companyInfo } from '@/lib/config'
+import { companyInfo } from '@/lib/config'
 
-export const metadata: Metadata = {
+export async function generateMetadata(): Promise<Metadata> {
+  const brand = await getBrand()
+
+  return {
   title: 'About',
   description: `About ${brand.name} — how the platform works, what it stands for, and what it does not claim.`,
   alternates: { canonical: '/about' },
+}
 }
 
 const principles = [
@@ -37,7 +42,9 @@ const principles = [
   },
 ]
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const brand = await getBrand()
+
   return (
     <>
       <PageHeader

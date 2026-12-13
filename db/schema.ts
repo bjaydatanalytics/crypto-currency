@@ -17,6 +17,7 @@ import { relations, sql } from 'drizzle-orm'
 import {
   boolean,
   check,
+  type AnyPgColumn,
   index,
   integer,
   jsonb,
@@ -89,6 +90,29 @@ export const users = pgTable(
 
     acceptedTermsAt: timestamp('accepted_terms_at', { withTimezone: true }),
 
+    /* --- referrals ---------------------------------------------------- */
+
+    /**
+     * This account's own code, the one they share.
+     *
+     * Nullable because accounts created before referrals existed have none
+     * until backfilled. Generated rather than derived from the user id: an id
+     * in a public URL leaks how many customers there are and lets anyone probe
+     * for valid accounts.
+     */
+    referralCode: varchar('referral_code', { length: 16 }),
+
+    /**
+     * Who referred this account, resolved once at signup.
+     *
+     * Stored as the referrer's id, not their code, so a later code change
+     * cannot silently reassign historical attribution. `set null` on delete
+     * keeps the referred account intact if the referrer is removed.
+     */
+    referredBy: uuid('referred_by').references((): AnyPgColumn => users.id, {
+      onDelete: 'set null',
+    }),
+
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
     lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
@@ -97,6 +121,8 @@ export const users = pgTable(
     emailIdx: uniqueIndex('users_email_idx').on(table.email),
     roleIdx: index('users_role_idx').on(table.role),
     createdAtIdx: index('users_created_at_idx').on(table.createdAt),
+    referralCodeIdx: uniqueIndex('users_referral_code_idx').on(table.referralCode),
+    referredByIdx: index('users_referred_by_idx').on(table.referredBy),
   }),
 )
 
@@ -636,6 +662,48 @@ export const auditLog = pgTable(
     actionIdx: index('audit_log_action_idx').on(table.action, table.createdAt),
   }),
 )
+
+/* ------------------------------------------------------------------ */
+/* Site settings                                                       */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Operator-editable branding.
+ *
+ * A single row, pinned to `id = 1` by a check constraint, because there is
+ * exactly one platform. A key-value table would have been more flexible and
+ * less safe: every read would return `string | undefined` and every consumer
+ * would need its own fallback.
+ *
+ * Only the fields an operator can meaningfully change live here. The site
+ * URL, support address and social links stay in `lib/config.ts`: they are
+ * deployment configuration rather than branding, and a wrong value in a
+ * sitemap or a password-reset link is a broken site, not a cosmetic slip.
+ *
+ * Every column is nullable. Null means "not set", and the reader falls back
+ * to the compiled defaults — so an empty row, or a database that cannot be
+ * reached, renders the site correctly instead of blanking its own name.
+ */
+export const siteSettings = pgTable(
+  'site_settings',
+  {
+    id: integer('id').primaryKey().default(1),
+
+    brandName: varchar('brand_name', { length: 64 }),
+    brandWordmark: varchar('brand_wordmark', { length: 64 }),
+    brandTagline: varchar('brand_tagline', { length: 160 }),
+    brandDescription: text('brand_description'),
+
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedBy: uuid('updated_by').references(() => users.id, { onDelete: 'set null' }),
+  },
+  (table) => ({
+    // One platform, one row. Enforced here so a second cannot be inserted.
+    singleton: check('site_settings_singleton', sql`${table.id} = 1`),
+  }),
+)
+
+export type SiteSettingsRow = typeof siteSettings.$inferSelect
 
 /* ------------------------------------------------------------------ */
 /* Rate limiting                                                       */

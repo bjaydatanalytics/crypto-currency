@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm'
 import { db } from '@/db'
-import { kycRecords, sessions, users } from '@/db/schema'
+import { sessions, users } from '@/db/schema'
 import { badRequest, forbidden, notFound, ok, parseBody, withErrorHandling } from '@/lib/server/api'
 import { AuditAction, recordAudit } from '@/lib/server/audit'
 import { publicUser, requireAdmin } from '@/lib/server/guard'
@@ -33,12 +33,8 @@ export const PATCH = withErrorHandling(
     const parsed = await parseBody(request, adminUpdateUserSchema)
     if (!parsed.success) return parsed.response
 
-    const { status, kycStatus, rejectionReason } = parsed.data
-    if (!status && !kycStatus) return badRequest('Nothing to update.')
-
-    if (kycStatus === 'rejected' && !rejectionReason) {
-      return badRequest('A reason is required when rejecting verification.')
-    }
+    const { status } = parsed.data
+    if (!status) return badRequest('Nothing to update.')
 
     const [target] = await db.select().from(users).where(eq(users.id, id)).limit(1)
     if (!target) return notFound('User not found.')
@@ -50,7 +46,6 @@ export const PATCH = withErrorHandling(
         .update(users)
         .set({
           ...(status ? { status } : {}),
-          ...(kycStatus ? { kycStatus } : {}),
           updatedAt: now,
         })
         .where(eq(users.id, id))
@@ -64,17 +59,6 @@ export const PATCH = withErrorHandling(
           .where(and(eq(sessions.userId, id), isNull(sessions.revokedAt)))
       }
 
-      if (kycStatus) {
-        await tx
-          .update(kycRecords)
-          .set({
-            status: kycStatus,
-            rejectionReason: rejectionReason ?? null,
-            reviewedAt: now,
-            reviewedBy: guard.user.id,
-          })
-          .where(eq(kycRecords.userId, id))
-      }
 
       return row
     })
@@ -82,16 +66,10 @@ export const PATCH = withErrorHandling(
     await recordAudit({
       actorId: guard.user.id,
       actorRole: 'admin',
-      action: kycStatus ? AuditAction.KycReviewed : AuditAction.AdminUpdatedUser,
+      action: AuditAction.AdminUpdatedUser,
       targetType: 'user',
       targetId: id,
-      metadata: {
-        status,
-        kycStatus,
-        rejectionReason,
-        previousStatus: target.status,
-        previousKycStatus: target.kycStatus,
-      },
+      metadata: { status, previousStatus: target.status },
       context: await getRequestContext(),
     })
 

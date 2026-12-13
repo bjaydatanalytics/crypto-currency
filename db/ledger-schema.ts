@@ -18,6 +18,7 @@
 
 import { relations, sql } from 'drizzle-orm'
 import {
+  boolean,
   index,
   integer,
   jsonb,
@@ -595,6 +596,89 @@ export const depositAddressesRelations = relations(depositAddresses, ({ one }) =
 
 export type LedgerAccount = typeof ledgerAccounts.$inferSelect
 export type LedgerEntry = typeof ledgerEntries.$inferSelect
+/* ------------------------------------------------------------------ */
+/* Referrals                                                           */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Commission rate per referral level, set by an operator.
+ *
+ * A table rather than a constant because the rate is a commercial term the
+ * business changes, and because a rate that lives in code cannot be audited
+ * or varied without a deploy.
+ *
+ * The rate in force is copied onto each `referralCommissions` row when it is
+ * paid, so editing a level here never rewrites what somebody has already
+ * earned — the same reason `investments` freezes its terms at subscription.
+ */
+export const referralLevels = pgTable('referral_levels', {
+  /** 1 is a direct referral, 2 is a referral of a referral. */
+  level: integer('level').primaryKey(),
+  ratePercent: numeric('rate_percent', { precision: 6, scale: 3 }).notNull(),
+  /** False pays nothing at this level without deleting its history. */
+  enabled: boolean('enabled').notNull().default(true),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedBy: uuid('updated_by').references(() => users.id, { onDelete: 'set null' }),
+})
+
+/**
+ * A commission actually paid to a referrer.
+ *
+ * Written only when the ledger movement succeeded, and carries the
+ * transaction id that moved the money — so this table can never claim a
+ * payment the ledger does not also show.
+ *
+ * The unique index is the control that matters: one commission per earner,
+ * per level, per triggering deposit. Without it a retried credit, or two
+ * concurrent ones, pays the referrer twice for the same deposit.
+ */
+export const referralCommissions = pgTable(
+  'referral_commissions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+
+    /** Who was paid. */
+    earnerId: uuid('earner_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    /** Whose deposit triggered it. */
+    sourceUserId: uuid('source_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'restrict' }),
+    /** The deposit that triggered it — commissions pay on the first one only. */
+    depositId: uuid('deposit_id')
+      .notNull()
+      .references(() => deposits.id, { onDelete: 'restrict' }),
+
+    level: integer('level').notNull(),
+    /** The rate in force when it was paid. Never recomputed. */
+    ratePercent: numeric('rate_percent', { precision: 6, scale: 3 }).notNull(),
+
+    assetId: varchar('asset_id', { length: 32 })
+      .notNull()
+      .references(() => assets.id, { onDelete: 'restrict' }),
+    amount: numeric('amount', { precision: 38, scale: 18 }).notNull(),
+
+    ledgerTransactionId: uuid('ledger_transaction_id')
+      .notNull()
+      .references(() => ledgerTransactions.id),
+
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    earnerIdx: index('referral_commissions_earner_idx').on(table.earnerId, table.createdAt),
+    sourceIdx: index('referral_commissions_source_idx').on(table.sourceUserId),
+    oncePerDeposit: uniqueIndex('referral_commissions_once_idx').on(
+      table.earnerId,
+      table.depositId,
+      table.level,
+    ),
+  }),
+)
+
+export type ReferralLevel = typeof referralLevels.$inferSelect
+export type ReferralCommission = typeof referralCommissions.$inferSelect
+
 export type PlatformDepositAddress = typeof platformDepositAddresses.$inferSelect
 export type DepositAddress = typeof depositAddresses.$inferSelect
 export type Deposit = typeof deposits.$inferSelect

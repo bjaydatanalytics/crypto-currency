@@ -7,7 +7,7 @@ import { faqItems } from '@/lib/faq-data'
 import { Card } from '@/components/ui/card'
 import { Reveal } from '@/components/ui/reveal'
 import { Section } from '@/components/ui/section'
-import { brand } from '@/lib/config'
+import { getBrand } from '@/lib/server/site-settings'
 
 export const metadata: Metadata = {
   title: 'FAQ',
@@ -37,7 +37,9 @@ function faqJsonLd() {
   }
 }
 
-export default function FaqPage() {
+export default async function FaqPage() {
+  const brand = await getBrand()
+
   return (
     <>
       <script

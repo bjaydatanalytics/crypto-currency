@@ -66,7 +66,6 @@ export interface AwaitingUser {
   id: string
   name: string
   email: string
-  kycStatus: string
   joined: string
 }
 

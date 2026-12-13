@@ -3,8 +3,9 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Logo } from '@/components/brand/logo'
-import { ButtonLink } from '@/components/ui/button'
+import { Button, ButtonLink } from '@/components/ui/button'
 import { cn, formatMoney } from '@/lib/utils'
+import { useDepositDialog } from './deposit-dialog-provider'
 import { LogoutButton } from './logout-button'
 import { useSummary } from './summary-provider'
 import { marketsNav, primaryNav, secondaryNav, type NavEntry } from './sidebar-nav'
@@ -38,6 +39,7 @@ function WalletLine({ amount, label }: { amount: number; label: string }) {
 
 function BalanceSummary({ onNavigate }: { onNavigate?: () => void }) {
   const { summary } = useSummary()
+  const { openDeposit } = useDepositDialog()
 
   return (
     <div className="border-b border-line px-5 py-5">
@@ -62,14 +64,16 @@ function BalanceSummary({ onNavigate }: { onNavigate?: () => void }) {
       )}
 
       <div className="mt-4 flex gap-2">
-        <ButtonLink
-          href="/dashboard/deposits"
-          onClick={onNavigate}
+        <Button
           size="sm"
           className="flex-1 shadow-none hover:shadow-none"
+          onClick={() => {
+            onNavigate?.()
+            openDeposit()
+          }}
         >
           Deposit
-        </ButtonLink>
+        </Button>
         <ButtonLink
           href="/dashboard/withdrawals"
           onClick={onNavigate}

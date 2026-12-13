@@ -174,8 +174,6 @@ export const demoUser: User = {
   lastName: 'Rivera',
   email: 'alex.rivera@example.com',
   role: 'user',
-  verification: 'verified',
-  twoFactorEnabled: false,
   createdAt: daysAgo(214),
   lastLoginAt: hoursAgo(3),
   country: 'United Kingdom',
@@ -329,14 +327,14 @@ export const adminStats: AdminStats = {
 }
 
 export const adminUsers: AdminUserRow[] = [
-  { id: 'usr_1041', name: 'Alex Rivera', email: 'alex.rivera@example.com', verification: 'verified', status: 'active', joined: daysAgo(214) },
-  { id: 'usr_1042', name: 'Priya Nandan', email: 'priya.n@example.com', verification: 'pending', status: 'active', joined: daysAgo(12) },
-  { id: 'usr_1043', name: 'Tomas Lindqvist', email: 't.lindqvist@example.com', verification: 'verified', status: 'active', joined: daysAgo(96) },
-  { id: 'usr_1044', name: 'Mei Chen', email: 'mei.chen@example.com', verification: 'unverified', status: 'active', joined: daysAgo(3) },
-  { id: 'usr_1045', name: 'Daniel Okafor', email: 'd.okafor@example.com', verification: 'verified', status: 'suspended', joined: daysAgo(310) },
-  { id: 'usr_1046', name: 'Sofia Marchetti', email: 's.marchetti@example.com', verification: 'rejected', status: 'active', joined: daysAgo(28) },
-  { id: 'usr_1047', name: 'Jonas Weber', email: 'j.weber@example.com', verification: 'pending', status: 'active', joined: daysAgo(6) },
-  { id: 'usr_1048', name: 'Amara Diallo', email: 'a.diallo@example.com', verification: 'verified', status: 'active', joined: daysAgo(142) },
+  { id: 'usr_1041', name: 'Alex Rivera', email: 'alex.rivera@example.com', status: 'active', joined: daysAgo(214) },
+  { id: 'usr_1042', name: 'Priya Nandan', email: 'priya.n@example.com', status: 'active', joined: daysAgo(12) },
+  { id: 'usr_1043', name: 'Tomas Lindqvist', email: 't.lindqvist@example.com', status: 'active', joined: daysAgo(96) },
+  { id: 'usr_1044', name: 'Mei Chen', email: 'mei.chen@example.com', status: 'active', joined: daysAgo(3) },
+  { id: 'usr_1045', name: 'Daniel Okafor', email: 'd.okafor@example.com', status: 'suspended', joined: daysAgo(310) },
+  { id: 'usr_1046', name: 'Sofia Marchetti', email: 's.marchetti@example.com', status: 'active', joined: daysAgo(28) },
+  { id: 'usr_1047', name: 'Jonas Weber', email: 'j.weber@example.com', status: 'active', joined: daysAgo(6) },
+  { id: 'usr_1048', name: 'Amara Diallo', email: 'a.diallo@example.com', status: 'active', joined: daysAgo(142) },
 ]
 
 /** Platform-wide volume series for the admin overview chart. */

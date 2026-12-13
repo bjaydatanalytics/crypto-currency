@@ -1,15 +1,69 @@
 'use client'
 
+import { useCallback, useEffect, useState } from 'react'
 import { AdminNotice } from '@/components/admin/admin-notice'
 import { AdminShell } from '@/components/admin/admin-shell'
 import { Button } from '@/components/ui/button'
 import { Card, CardBody, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox, Input, Textarea } from '@/components/ui/input'
 import { useToast } from '@/components/ui/toast'
-import { brand, companyInfo, platform } from '@/lib/config'
+import { companyInfo, platform } from '@/lib/config'
+import { fetchBrand, saveBrand, type Brand } from '@/lib/api/settings'
 
 export default function AdminSettingsPage() {
   const { toast } = useToast()
+
+  /* ---------- Brand: the one section that persists ---------- */
+
+  const [brand, setBrand] = useState<Brand | null>(null)
+  const [savingBrand, setSavingBrand] = useState(false)
+
+  const loadBrand = useCallback(async () => {
+    try {
+      setBrand((await fetchBrand()).brand)
+    } catch (cause) {
+      toast({
+        tone: 'warn',
+        title: 'Could not load branding',
+        description: cause instanceof Error ? cause.message : 'Try again.',
+      })
+    }
+  }, [toast])
+
+  useEffect(() => {
+    void loadBrand()
+  }, [loadBrand])
+
+  async function submitBrand(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    setSavingBrand(true)
+
+    try {
+      const result = await saveBrand({
+        name: String(form.get('name') ?? ''),
+        wordmark: String(form.get('wordmark') ?? ''),
+        tagline: String(form.get('tagline') ?? ''),
+        description: String(form.get('description') ?? ''),
+      })
+      setBrand(result.brand)
+      toast({ tone: 'success', title: 'Branding saved', description: result.message })
+      /*
+       * The brand is read on the server and seeded into a context at the root
+       * layout, so a client state update alone would leave the sidebar and
+       * the page title showing the old name until the next navigation.
+       */
+      window.location.reload()
+    } catch (cause) {
+      toast({
+        tone: 'warn',
+        title: 'Not saved',
+        description: cause instanceof Error ? cause.message : 'Try again.',
+      })
+    } finally {
+      setSavingBrand(false)
+    }
+  }
 
   function notifyReadOnly(event: React.FormEvent) {
     event.preventDefault()
@@ -21,7 +75,7 @@ export default function AdminSettingsPage() {
   }
 
   return (
-    <AdminShell data="mock" title="Settings" description="Platform, company and compliance configuration">
+    <AdminShell data="live" title="Settings" description="Platform, company and compliance configuration">
       <div className="space-y-6">
         <AdminNotice />
 
@@ -30,22 +84,26 @@ export default function AdminSettingsPage() {
             <CardTitle>Brand</CardTitle>
           </CardHeader>
           <CardBody>
-            <form onSubmit={notifyReadOnly} className="space-y-5">
-              <div className="grid gap-5 sm:grid-cols-2">
-                <Input label="Platform name" defaultValue={brand.name} />
-                <Input label="Wordmark" defaultValue={brand.wordmark} />
-              </div>
-              <Input label="Tagline" defaultValue={brand.tagline} />
-              <Textarea label="Description" defaultValue={brand.description} />
-              <p className="text-xs leading-relaxed text-muted">
-                In this build these values live in{' '}
-                <code className="text-ink/80">lib/config.ts</code>. Editing that one file
-                rebrands the entire product.
-              </p>
-              <Button type="submit" size="sm">
-                Save brand
-              </Button>
-            </form>
+            {brand === null ? (
+              <p className="text-sm text-muted">Loading…</p>
+            ) : (
+              <form onSubmit={submitBrand} className="space-y-5">
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <Input label="Platform name" name="name" defaultValue={brand.name} />
+                  <Input label="Wordmark" name="wordmark" defaultValue={brand.wordmark} />
+                </div>
+                <Input label="Tagline" name="tagline" defaultValue={brand.tagline} />
+                <Textarea label="Description" name="description" defaultValue={brand.description} />
+                <p className="text-xs leading-relaxed text-muted">
+                  These apply across the site, the admin panel and outgoing email. Clear a
+                  field to fall back to the built-in default in{' '}
+                  <code className="text-ink/80">lib/config.ts</code>.
+                </p>
+                <Button type="submit" size="sm" loading={savingBrand}>
+                  Save brand
+                </Button>
+              </form>
+            )}
           </CardBody>
         </Card>
 

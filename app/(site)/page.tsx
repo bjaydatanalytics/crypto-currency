@@ -10,7 +10,7 @@ import { Services } from '@/components/marketing/services'
 import { Testimonials } from '@/components/marketing/testimonials'
 import { TradingPreview } from '@/components/marketing/trading-preview'
 import { Trust } from '@/components/marketing/trust'
-import { brand } from '@/lib/config'
+import { getBrand } from '@/lib/server/site-settings'
 
 /**
  * Rendered per request, not prerendered.
@@ -23,12 +23,16 @@ import { brand } from '@/lib/config'
  */
 export const dynamic = 'force-dynamic'
 
-export const metadata: Metadata = {
+export async function generateMetadata(): Promise<Metadata> {
+  const brand = await getBrand()
+
+  return {
   // `absolute` bypasses the root layout's "%s · Nexora" template, which would
   // otherwise render the brand twice in the home page's title tag.
   title: { absolute: `${brand.name} — ${brand.tagline}` },
   description: brand.description,
   alternates: { canonical: '/' },
+}
 }
 
 export default function HomePage() {

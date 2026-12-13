@@ -42,7 +42,6 @@ export const GET = withErrorHandling(async (request: Request) => {
       id: user.id,
       name: `${user.firstName} ${user.lastName}`,
       email: user.email,
-      kycStatus: user.kycStatus,
       joined: user.createdAt.toISOString(),
     })),
   })

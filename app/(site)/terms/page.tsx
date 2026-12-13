@@ -3,15 +3,21 @@ import Link from 'next/link'
 import { LegalNotice, PageHeader, Prose } from '@/components/layout/page-header'
 import { Reveal } from '@/components/ui/reveal'
 import { Section } from '@/components/ui/section'
-import { brand } from '@/lib/config'
+import { getBrand } from '@/lib/server/site-settings'
 
-export const metadata: Metadata = {
+export async function generateMetadata(): Promise<Metadata> {
+  const brand = await getBrand()
+
+  return {
   title: 'Terms of Service',
   description: `The agreement between you and ${brand.name}, covering eligibility, accounts, verification, fees, risk and liability.`,
   alternates: { canonical: '/terms' },
 }
+}
 
-export default function TermsPage() {
+export default async function TermsPage() {
+  const brand = await getBrand()
+
   return (
     <>
       <PageHeader

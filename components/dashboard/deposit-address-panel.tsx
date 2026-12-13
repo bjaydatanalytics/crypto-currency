@@ -28,7 +28,7 @@ import {
  * every character of what they were given.
  */
 
-function CopyField({
+export function CopyField({
   label,
   value,
   emphasis,
@@ -92,7 +92,7 @@ function CopyField({
 }
 
 /** Renders the address as a QR code, or nothing if it cannot be generated. */
-function AddressQr({ value }: { value: string }) {
+export function AddressQr({ value }: { value: string }) {
   const [dataUrl, setDataUrl] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
 

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { AccountProvider } from '@/components/dashboard/account-provider'
 import { BottomNav } from '@/components/dashboard/bottom-nav'
+import { DepositDialogProvider } from '@/components/dashboard/deposit-dialog-provider'
 import { Sidebar } from '@/components/dashboard/sidebar'
 import { SummaryProvider } from '@/components/dashboard/summary-provider'
 import { emptyAccountSummary } from '@/lib/account-summary-types'
@@ -29,7 +30,6 @@ export default async function DashboardLayout({ children }: { children: React.Re
         firstName: user.firstName,
         lastName: user.lastName,
         email: user.email,
-        twoFactorEnabled: user.totpEnabledAt !== null,
       }
     : null
 
@@ -50,16 +50,18 @@ export default async function DashboardLayout({ children }: { children: React.Re
          * the panel's light blue. Every shared primitive inside reads the same
          * token names, so nothing below needs a theme-aware branch.
          */}
-        <div data-panel className="min-h-screen bg-base text-ink">
-          <Sidebar />
-          {/* Left offset clears the fixed sidebar; bottom padding clears the mobile bar */}
-          <div className="lg:pl-[260px]">
-            <main id="main" className="min-h-screen pb-24 lg:pb-0">
-              {children}
-            </main>
+        <DepositDialogProvider>
+          <div data-panel className="min-h-screen bg-base text-ink">
+            <Sidebar />
+            {/* Left offset clears the fixed sidebar; bottom padding clears the mobile bar */}
+            <div className="lg:pl-[260px]">
+              <main id="main" className="min-h-screen pb-24 lg:pb-0">
+                {children}
+              </main>
+            </div>
+            <BottomNav />
           </div>
-          <BottomNav />
-        </div>
+        </DepositDialogProvider>
       </SummaryProvider>
     </AccountProvider>
   )

@@ -1,8 +1,8 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Plus } from 'lucide-react'
 import { Button, ButtonLink } from '@/components/ui/button'
 import { Card, CardBody } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -17,6 +17,7 @@ import {
 } from '@/lib/api/withdrawals'
 import { networkLabel, truncateAddress } from '@/lib/deposit-networks'
 import { formatMoney } from '@/lib/utils'
+import { AddPayoutAddressDialog } from './add-payout-address'
 
 /**
  * Requesting a withdrawal.
@@ -32,8 +33,6 @@ import { formatMoney } from '@/lib/utils'
  *   There is no free-text address field anywhere in this flow; a withdrawal
  *   screen that accepts a pasted address is how a hijacked session empties an
  *   account.
- * - **A 2FA code**, re-checked at the moment funds would move rather than
- *   trusted from sign-in.
  * - **An idempotency key**, so a double-click cannot pay out twice.
  */
 
@@ -55,15 +54,15 @@ export function WithdrawForm() {
 
   const [addressId, setAddressId] = useState('')
   const [usd, setUsd] = useState('')
-  const [totpCode, setTotpCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [key, setKey] = useState(() => crypto.randomUUID())
+  const [addOpen, setAddOpen] = useState(false)
 
-  useEffect(() => {
+  const load = useCallback(async () => {
     let active = true
 
-    Promise.all([listBalances(), listQuotes(), listWithdrawalAddresses()])
+    await Promise.all([listBalances(), listQuotes(), listWithdrawalAddresses()])
       .then(([balances, quotes, saved]) => {
         if (!active) return
         const priceByAsset = new Map(quotes.data.map((q) => [q.assetId, q.price]))
@@ -90,6 +89,10 @@ export function WithdrawForm() {
       active = false
     }
   }, [])
+
+  useEffect(() => {
+    void load()
+  }, [load])
 
   const destination = useMemo(
     () => addresses.find((entry) => entry.id === addressId) ?? null,
@@ -120,7 +123,6 @@ export function WithdrawForm() {
     destination !== null &&
     assetAmount !== null &&
     !overBalance &&
-    /^\d{6}$/.test(totpCode) &&
     !busy
 
   async function submit(event: React.FormEvent) {
@@ -135,12 +137,10 @@ export function WithdrawForm() {
         assetId: destination.assetId,
         amount: assetAmount.toFixed(18).replace(/0+$/, '').replace(/\.$/, ''),
         addressId: destination.id,
-        totpCode,
         idempotencyKey: key,
       })
       toast({ tone: 'success', title: 'Withdrawal requested', description: result.message })
       setUsd('')
-      setTotpCode('')
       // A new key: the next request is a different request.
       setKey(crypto.randomUUID())
     } catch (cause) {
@@ -169,18 +169,25 @@ export function WithdrawForm() {
           <p className="text-sm font-medium text-warn">Withdrawals are not available to you yet</p>
           <p className="mt-1.5 text-sm leading-relaxed text-ink/80">{loadError}</p>
           <p className="mt-3 text-sm leading-relaxed text-muted">
-            Withdrawing requires a verified identity and two-factor authentication. Complete both
-            and this form becomes available.
+            This usually means no payout address has been issued to your account yet.
           </p>
           <div className="mt-4 flex flex-wrap gap-2.5">
-            <ButtonLink href="/dashboard/profile" size="sm">
-              Verify identity
-            </ButtonLink>
-            <ButtonLink href="/dashboard/security#two-factor" variant="secondary" size="sm">
-              Set up 2FA
-            </ButtonLink>
+            <Button size="sm" onClick={() => setAddOpen(true)}>
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              Add payout address
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => void load()}>
+              Try again
+            </Button>
           </div>
         </CardBody>
+
+        <AddPayoutAddressDialog
+          open={addOpen}
+          assets={wallets.map((w) => ({ assetId: w.assetId, symbol: w.symbol }))}
+          onClose={() => setAddOpen(false)}
+          onSaved={() => void load()}
+        />
       </Card>
     )
   }
@@ -213,9 +220,13 @@ export function WithdrawForm() {
           {addresses.length === 0 && (
             <p className="rounded-xl border border-line bg-elevate/[0.02] p-4 text-sm leading-relaxed text-muted">
               Add a payout address before withdrawing.{' '}
-              <Link href="/dashboard/wallet" className="font-medium text-accent hover:underline">
-                Manage addresses
-              </Link>
+              <button
+                type="button"
+                onClick={() => setAddOpen(true)}
+                className="font-medium text-accent hover:underline"
+              >
+                Add one now
+              </button>
               {pending.length > 0 && (
                 <>
                   {' '}
@@ -260,17 +271,6 @@ export function WithdrawForm() {
             </dl>
           )}
 
-          <Input
-            label="Authentication code"
-            required
-            value={totpCode}
-            onChange={(event) => setTotpCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            placeholder="000000"
-            hint="The six-digit code from your authenticator app."
-          />
-
           {error && (
             <p
               role="alert"
@@ -289,7 +289,27 @@ export function WithdrawForm() {
             released only after review by an operator.
           </p>
         </form>
+
+        {/* Always reachable: adding a destination is the one thing that
+            unblocks a customer who cannot withdraw. */}
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+          <p className="text-[13px] text-muted">
+            {addresses.length} saved
+            {pending.length > 0 && `, ${pending.length} in cooling-off`}
+          </p>
+          <Button variant="secondary" size="sm" onClick={() => setAddOpen(true)}>
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            Add payout address
+          </Button>
+        </div>
       </CardBody>
+
+      <AddPayoutAddressDialog
+        open={addOpen}
+        assets={wallets.map((w) => ({ assetId: w.assetId, symbol: w.symbol }))}
+        onClose={() => setAddOpen(false)}
+        onSaved={() => void load()}
+      />
     </Card>
   )
 }

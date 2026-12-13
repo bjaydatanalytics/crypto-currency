@@ -3,11 +3,10 @@ import { db } from '@/db'
 import { users } from '@/db/schema'
 import { fail, ok, parseBody, tooManyRequests, withErrorHandling } from '@/lib/server/api'
 import { AuditAction, recordAudit, recordLoginAttempt } from '@/lib/server/audit'
-import { decryptSecret, fakePasswordVerify, verifyPassword } from '@/lib/server/crypto'
+import { fakePasswordVerify, verifyPassword } from '@/lib/server/crypto'
 import { publicUser } from '@/lib/server/guard'
 import { RULES, checkRateLimit, resetRateLimit } from '@/lib/server/rate-limit'
 import { createSession, getRequestContext } from '@/lib/server/session'
-import { consumeRecoveryCode, verifyTotp } from '@/lib/server/totp'
 import { loginSchema } from '@/lib/server/validation'
 
 /** Consecutive failures before the account is temporarily locked. */
@@ -22,7 +21,7 @@ export const POST = withErrorHandling(async (request: Request) => {
 
   const parsed = await parseBody(request, loginSchema)
   if (!parsed.success) return parsed.response
-  const { email, password, totpCode } = parsed.data
+  const { email, password } = parsed.data
 
   /**
    * Rate limited on IP *and* on the target address.
@@ -107,59 +106,6 @@ export const POST = withErrorHandling(async (request: Request) => {
       context,
     })
     return fail('invalid_credentials', INVALID_CREDENTIALS, 401)
-  }
-
-  /* ---------------- Second factor ---------------- */
-
-  if (user.totpEnabledAt && user.totpSecret) {
-    if (!totpCode) {
-      // Password was right but we don't say so — just that a code is needed.
-      return ok({ requiresTwoFactor: true, message: 'Enter your authentication code.' })
-    }
-
-    const twoFactorLimit = await checkRateLimit(`2fa:${user.id}`, RULES.twoFactor)
-    if (!twoFactorLimit.allowed) {
-      return tooManyRequests(
-        'Too many authentication attempts. Try again shortly.',
-        twoFactorLimit.retryAfterSeconds,
-      )
-    }
-
-    const secret = decryptSecret(user.totpSecret)
-    if (!secret) {
-      // Key rotation gone wrong, or a tampered row. Never fail open on 2FA.
-      console.error('[auth] could not decrypt TOTP secret for user', user.id)
-      return fail(
-        'two_factor_unavailable',
-        'Two-factor authentication cannot be verified right now. Contact support.',
-        500,
-      )
-    }
-
-    const codeValid = verifyTotp(secret, totpCode, user.email)
-    const recoveryUsed = codeValid ? false : await consumeRecoveryCode(user.id, totpCode)
-
-    if (!codeValid && !recoveryUsed) {
-      await recordLoginAttempt({
-        userId: user.id,
-        emailAttempted: email,
-        success: false,
-        failureReason: 'bad_totp',
-        context,
-      })
-      return fail('invalid_two_factor', 'That code is not valid.', 401)
-    }
-
-    if (recoveryUsed) {
-      await recordAudit({
-        actorId: user.id,
-        actorRole: user.role,
-        action: AuditAction.RecoveryCodeUsed,
-        targetType: 'user',
-        targetId: user.id,
-        context,
-      })
-    }
   }
 
   /* ---------------- Account state ---------------- */

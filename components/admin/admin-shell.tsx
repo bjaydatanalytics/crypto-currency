@@ -23,7 +23,7 @@ import {
 } from 'lucide-react'
 import { LogoMark } from '@/components/brand/logo'
 import { Badge } from '@/components/ui/badge'
-import { brand } from '@/lib/config'
+import { useBrand } from '@/components/brand/brand-provider'
 import { cn } from '@/lib/utils'
 
 interface AdminEntry {
@@ -90,6 +90,8 @@ function AdminNavList({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 function AdminSidebarInner({ onNavigate }: { onNavigate?: () => void }) {
+  const brand = useBrand()
+
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-[68px] shrink-0 items-center gap-2.5 border-b border-line px-5">

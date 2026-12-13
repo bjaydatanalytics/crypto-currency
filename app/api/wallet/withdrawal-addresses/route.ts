@@ -8,7 +8,7 @@ import {
   withErrorHandling,
 } from '@/lib/server/api'
 import { AddressValidationError } from '@/lib/server/address-validation'
-import { requireKycVerified } from '@/lib/server/guard'
+import { requireUser } from '@/lib/server/guard'
 import {
   addWithdrawalAddress,
   listPendingWithdrawalAddresses,
@@ -46,7 +46,7 @@ const addAddressSchema = z.object({
  * address having failed to save.
  */
 export const GET = withErrorHandling(async () => {
-  const guard = await requireKycVerified()
+  const guard = await requireUser()
   if (!guard.ok) return guard.response
 
   const [usable, pending] = await Promise.all([
@@ -69,7 +69,7 @@ export const GET = withErrorHandling(async () => {
 
 /** POST — add an address. It enters a cooling-off window before it is usable. */
 export const POST = withErrorHandling(async (request: Request) => {
-  const guard = await requireKycVerified()
+  const guard = await requireUser()
   if (!guard.ok) return guard.response
 
   const body = await parseBody(request, addAddressSchema)

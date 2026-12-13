@@ -4,6 +4,7 @@ import { created, parseBody, tooManyRequests, withErrorHandling } from '@/lib/se
 import { AuditAction, recordAudit } from '@/lib/server/audit'
 import { hashPassword } from '@/lib/server/crypto'
 import { publicUser } from '@/lib/server/guard'
+import { ensureReferralCode, findReferrerByCode } from '@/lib/server/referrals'
 import { RULES, checkRateLimit } from '@/lib/server/rate-limit'
 import { createSession, getRequestContext } from '@/lib/server/session'
 import { registerSchema } from '@/lib/server/validation'
@@ -46,9 +47,19 @@ export const POST = withErrorHandling(async (request: Request) => {
   const parsed = await parseBody(request, registerSchema)
   if (!parsed.success) return parsed.response
 
-  const { firstName, lastName, email, password, acceptedTerms } = parsed.data
+  const { firstName, lastName, email, password, acceptedTerms, referralCode } = parsed.data
 
   const passwordHash = await hashPassword(password)
+
+  /**
+   * Resolve the referral code before the insert, so attribution is written
+   * once with the row rather than patched in afterwards.
+   *
+   * An unrecognised code attributes to nobody and the signup proceeds. A link
+   * that was mistyped, truncated by a chat client, or belongs to a deleted
+   * account should still create the account.
+   */
+  const referrer = referralCode ? await findReferrerByCode(referralCode) : null
 
   /**
    * Insert, relying on the unique index to settle the race.
@@ -67,6 +78,7 @@ export const POST = withErrorHandling(async (request: Request) => {
       acceptedTermsAt: acceptedTerms ? new Date() : null,
       // Stamped on creation: there is no separate confirmation step to wait for.
       emailVerifiedAt: new Date(),
+      referredBy: referrer?.id ?? null,
     })
     .onConflictDoNothing({ target: users.email })
     .returning()
@@ -97,6 +109,10 @@ export const POST = withErrorHandling(async (request: Request) => {
         'Try signing in.',
     })
   }
+
+  // Every account gets its own code immediately, so the referrals page has
+  // something to show the moment they land on it.
+  await ensureReferralCode(user.id)
 
   await createSession(user.id, context)
 

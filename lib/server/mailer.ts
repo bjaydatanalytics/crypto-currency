@@ -1,6 +1,7 @@
 import 'server-only'
 import nodemailer, { type Transporter } from 'nodemailer'
 import { env } from './env'
+import { getBrand } from './site-settings'
 import {
   passwordResetEmail,
   securityAlertEmail,
@@ -151,9 +152,10 @@ async function send(to: string, email: RenderedEmail): Promise<MailResult> {
 /* Public API — unchanged call sites                                   */
 /* ------------------------------------------------------------------ */
 
-export function sendPasswordResetEmail(to: string, token: string): Promise<MailResult> {
+export async function sendPasswordResetEmail(to: string, token: string): Promise<MailResult> {
+  const brand = await getBrand()
   const link = `${env.APP_URL}/reset-password?token=${encodeURIComponent(token)}`
-  return send(to, passwordResetEmail(link))
+  return send(to, passwordResetEmail(brand, link))
 }
 
 /**
@@ -163,8 +165,9 @@ export function sendPasswordResetEmail(to: string, token: string): Promise<MailR
  * their account was taken over, and an attacker holding a live session would
  * switch them off first.
  */
-export function sendSecurityAlert(to: string, event: string): Promise<MailResult> {
-  return send(to, securityAlertEmail(event, new Date()))
+export async function sendSecurityAlert(to: string, event: string): Promise<MailResult> {
+  const brand = await getBrand()
+  return send(to, securityAlertEmail(brand, event, new Date()))
 }
 
 /**
@@ -195,6 +198,7 @@ export async function sendTransactionNotice(options: {
     return await send(
       options.to,
       transactionEmail({
+        brand: await getBrand(),
         kind: options.kind,
         amount: options.amount,
         asset: options.asset,
@@ -219,7 +223,7 @@ export async function sendTransactionNotice(options: {
  */
 export async function sendSupportReply(to: string, subject: string): Promise<MailResult> {
   try {
-    return await send(to, supportReplyEmail(subject, new Date()))
+    return await send(to, supportReplyEmail(await getBrand(), subject, new Date()))
   } catch (error) {
     console.error('[mail] support reply notice failed', error)
     return { sent: false, reason: 'notice_failed' }

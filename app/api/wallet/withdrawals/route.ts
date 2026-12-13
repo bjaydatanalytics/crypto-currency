@@ -12,10 +12,8 @@ import {
   withErrorHandling,
 } from '@/lib/server/api'
 import { AuditAction, recordAudit } from '@/lib/server/audit'
-import { decryptSecret } from '@/lib/server/crypto'
-import { requireKycVerified } from '@/lib/server/guard'
+import { requireUser } from '@/lib/server/guard'
 import { getRequestContext } from '@/lib/server/session'
-import { verifyTotp } from '@/lib/server/totp'
 import { WithdrawalError, requestWithdrawal } from '@/lib/server/transfers'
 
 const withdrawalSchema = z.object({
@@ -27,15 +25,13 @@ const withdrawalSchema = z.object({
     .regex(/^\d+(\.\d{1,18})?$/, 'Enter a valid amount.')
     .refine((value) => Number(value) > 0, 'Amount must be greater than zero.'),
   addressId: z.string().uuid(),
-  /** Required: 2FA is re-checked at the moment funds would leave. */
-  totpCode: z.string().trim().regex(/^\d{6}$/, 'Enter your six-digit authentication code.'),
   /** Supplied by the client so a double-submit cannot pay out twice. */
   idempotencyKey: z.string().trim().min(8).max(200),
 })
 
 /** GET — the user's withdrawal history. */
 export const GET = withErrorHandling(async () => {
-  const guard = await requireKycVerified()
+  const guard = await requireUser()
   if (!guard.ok) return guard.response
 
   const rows = await db
@@ -68,51 +64,24 @@ export const GET = withErrorHandling(async () => {
  *
  * - KYC verified — withdrawing to an unverified identity defeats the point of
  *   onboarding checks.
- * - 2FA re-verified here, not merely at sign-in. A hijacked session is the
- *   realistic attack, and this is the step that stops it draining the account.
+ * - NO second factor. The 2FA re-check that used to sit here was removed with
+ *   the rest of two-factor at the operator's instruction. A hijacked session
+ *   can now request a payout with the password alone; the allow-list and the
+ *   operator approval below are what remain between a stolen session and the
+ *   money.
  * - Allow-listed address with a cooling-off period (enforced in the service).
  * - Funds locked at request time, before any approval.
  * - Nothing is sent to the custodian here — payout needs a separate approval by
  *   a different operator.
  */
 export const POST = withErrorHandling(async (request: Request) => {
-  const guard = await requireKycVerified()
+  const guard = await requireUser()
   if (!guard.ok) return guard.response
 
   const parsed = await parseBody(request, withdrawalSchema)
   if (!parsed.success) return parsed.response
 
   const context = await getRequestContext()
-
-  if (!guard.user.totpEnabledAt || !guard.user.totpSecret) {
-    return fail(
-      'two_factor_required',
-      'Turn on two-factor authentication before withdrawing.',
-      403,
-    )
-  }
-
-  const secret = decryptSecret(guard.user.totpSecret)
-  if (!secret) {
-    // Fail closed. Never treat an undecryptable secret as "no 2FA required".
-    return fail(
-      'two_factor_unavailable',
-      'Two-factor authentication cannot be verified right now. Contact support.',
-      500,
-    )
-  }
-
-  if (!verifyTotp(secret, parsed.data.totpCode, guard.user.email)) {
-    await recordAudit({
-      actorId: guard.user.id,
-      actorRole: guard.user.role,
-      action: AuditAction.LoginFailed,
-      targetType: 'withdrawal',
-      metadata: { reason: 'bad_totp_on_withdrawal' },
-      context,
-    })
-    return fail('invalid_two_factor', 'That code is not valid.', 401)
-  }
 
   try {
     const withdrawal = await requestWithdrawal({

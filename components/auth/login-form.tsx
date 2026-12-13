@@ -36,12 +36,6 @@ export function LoginForm() {
       const { data } = await login({ email, password, remember: form.get('remember') === 'on' })
       setSubmitting(false)
 
-      // 2FA accounts get a challenge before any session exists.
-      if (data.requiresTwoFactor) {
-        setNotice(data.message ?? 'Enter the code from your authenticator app.')
-        return
-      }
-
       if (data.authenticated) {
         toast({ tone: 'success', title: 'Signed in', description: 'Welcome back.' })
         // Full navigation so the new session cookie is picked up server-side.

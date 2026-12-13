@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from 'next'
 import { Inter, JetBrains_Mono } from 'next/font/google'
-import { brand } from '@/lib/config'
+import { brand as siteConfig } from '@/lib/config'
+import { BrandProvider } from '@/components/brand/brand-provider'
 import { ToastProvider } from '@/components/ui/toast'
+import { getBrand } from '@/lib/server/site-settings'
 import './globals.css'
 
 const inter = Inter({
@@ -17,8 +19,11 @@ const jetbrainsMono = JetBrains_Mono({
   weight: ['400', '500', '600'],
 })
 
-export const metadata: Metadata = {
-  metadataBase: new URL(brand.url),
+export async function generateMetadata(): Promise<Metadata> {
+  const brand = await getBrand()
+
+  return {
+  metadataBase: new URL(siteConfig.url),
   title: {
     default: `${brand.name} — ${brand.tagline}`,
     template: `%s · ${brand.name}`,
@@ -40,7 +45,7 @@ export const metadata: Metadata = {
     siteName: brand.name,
     title: `${brand.name} — ${brand.tagline}`,
     description: brand.description,
-    url: brand.url,
+    url: siteConfig.url,
     locale: 'en_US',
   },
   twitter: {
@@ -54,7 +59,7 @@ export const metadata: Metadata = {
   },
   category: 'finance',
 }
-
+}
 export const viewport: Viewport = {
   themeColor: '#050505',
   colorScheme: 'dark',
@@ -62,7 +67,14 @@ export const viewport: Viewport = {
   initialScale: 1,
 }
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  /*
+   * One read per render, shared by metadata and every client component that
+   * shows the brand. `getBrand` is wrapped in React's `cache`, so this does
+   * not re-query for each consumer.
+   */
+  const brand = await getBrand()
+
   return (
     <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable}`}>
       <body className="min-h-screen bg-base font-sans text-ink">
@@ -72,7 +84,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         >
           Skip to main content
         </a>
-        <ToastProvider>{children}</ToastProvider>
+        <BrandProvider value={brand}>
+          <ToastProvider>{children}</ToastProvider>
+        </BrandProvider>
       </body>
     </html>
   )

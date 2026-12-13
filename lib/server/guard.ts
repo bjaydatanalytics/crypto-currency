@@ -21,15 +21,17 @@ export type GuardResult =
 /**
  * Requires a signed-in account.
  *
- * There was a second guard here, `requireVerifiedUser`, which additionally
- * required a confirmed email address. Email verification has been removed
- * from the product — registration stamps `emailVerifiedAt` immediately — so
- * the two guards had become the same check, and keeping both would have left
- * a function whose name promised an assurance it no longer made. Every call
- * site now uses this one.
+ * This is now the only gate on everything a customer can do, including
+ * money movement. Two guards that used to sit in front of it were removed at
+ * the operator's instruction:
  *
- * `requireKycVerified` below is unaffected and still gates anything that
- * moves money.
+ *   requireVerifiedUser  — email confirmation, removed with that feature
+ *   requireKycVerified   — identity verification, removed with KYC
+ *
+ * Each was collapsed into this one rather than left as a pass-through,
+ * because a guard whose name promises a check it no longer performs is worse
+ * than no guard: the next person reading a route sees an assurance that does
+ * not exist.
  */
 export async function requireUser(): Promise<GuardResult> {
   const session = await getCurrentSession()
@@ -49,26 +51,6 @@ export async function requireAdmin(): Promise<GuardResult> {
   return result
 }
 
-/**
- * Requires KYC to have been approved.
- *
- * The gate for anything that would touch money. Nothing in the current build
- * moves value, but the guard exists so those routes cannot later be added
- * without it.
- */
-export async function requireKycVerified(): Promise<GuardResult> {
-  const result = await requireUser()
-  if (!result.ok) return result
-
-  if (result.user.kycStatus !== 'verified') {
-    return {
-      ok: false,
-      response: forbidden('Identity verification must be complete before you can do that.'),
-    }
-  }
-  return result
-}
-
 /** Strips sensitive columns before a user row crosses the network. */
 export function publicUser(user: User) {
   return {
@@ -78,9 +60,7 @@ export function publicUser(user: User) {
     email: user.email,
     role: user.role,
     status: user.status,
-    verification: user.kycStatus,
     emailVerified: Boolean(user.emailVerifiedAt),
-    twoFactorEnabled: Boolean(user.totpEnabledAt),
     country: user.country,
     phone: user.phone,
     createdAt: user.createdAt.toISOString(),

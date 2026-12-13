@@ -10,7 +10,6 @@ import {
   PieChart,
   PiggyBank,
   Receipt,
-  ShieldCheck,
   TrendingUp,
   User,
   Users,
@@ -44,14 +43,9 @@ export const primaryNav: NavEntry[] = [
   { label: '401k', href: '/dashboard/401k', Icon: PiggyBank },
   { label: 'Deposit', href: '/dashboard/deposits', Icon: ArrowDownToLine },
   { label: 'Withdraw', href: '/dashboard/withdrawals', Icon: ArrowUpFromLine },
-  {
-    label: 'Transfer Balance',
-    href: '/dashboard/transfer',
-    Icon: ArrowLeftRight,
-    planned: true,
-  },
+  { label: 'Transfer Balance', href: '/dashboard/transfer', Icon: ArrowLeftRight },
   { label: 'Transactions', href: '/dashboard/transactions', Icon: Receipt },
-  { label: 'Referrals', href: '/dashboard/referrals', Icon: Users, planned: true },
+  { label: 'Referrals', href: '/dashboard/referrals', Icon: Users },
   { label: 'Support Ticket', href: '/dashboard/support', Icon: LifeBuoy },
 ]
 
@@ -71,7 +65,6 @@ export const marketsNav: NavEntry[] = [
 
 /** Account settings. */
 export const secondaryNav: NavEntry[] = [
-  { label: '2FA', href: '/dashboard/security#two-factor', Icon: ShieldCheck },
   { label: 'Profile', href: '/dashboard/profile', Icon: User },
   { label: 'Change Password', href: '/dashboard/security#password', Icon: KeyRound },
 ]

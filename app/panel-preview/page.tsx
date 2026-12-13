@@ -20,6 +20,7 @@ import { DashboardSummary } from '@/components/dashboard/dashboard-summary'
 import { RetirementBanner } from '@/components/dashboard/retirement-banner'
 import { RoiChart } from '@/components/dashboard/roi-chart'
 import { SidebarContent } from '@/components/dashboard/sidebar'
+import { DepositDialogProvider } from '@/components/dashboard/deposit-dialog-provider'
 import { SummaryProvider } from '@/components/dashboard/summary-provider'
 import { Card, CardBody, CardHeader, CardTitle } from '@/components/ui/card'
 import { emptyAccountSummary } from '@/lib/account-summary-types'
@@ -31,7 +32,6 @@ const account = {
   firstName: 'Casey',
   lastName: 'Adeyemi',
   email: 'casey@example.com',
-  twoFactorEnabled: false,
 }
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
@@ -54,6 +54,7 @@ export default async function PanelPreview() {
   return (
     <AccountProvider account={account}>
       <SummaryProvider initial={emptyAccountSummary()}>
+        <DepositDialogProvider>
         <div data-panel className="min-h-screen bg-base text-ink">
           <aside className="fixed inset-y-0 left-0 z-40 hidden w-[260px] border-r border-line bg-base-800 lg:block">
             <SidebarContent />
@@ -166,6 +167,7 @@ export default async function PanelPreview() {
             </section>
           </div>
         </div>
+        </DepositDialogProvider>
       </SummaryProvider>
     </AccountProvider>
   )

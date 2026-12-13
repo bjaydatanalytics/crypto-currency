@@ -1,7 +1,7 @@
 import { notConfigured, ok, withErrorHandling } from '@/lib/server/api'
 import { AuditAction, recordAudit } from '@/lib/server/audit'
 import { DepositAddressNotAssignedError } from '@/lib/server/deposit-addresses'
-import { requireKycVerified } from '@/lib/server/guard'
+import { requireUser } from '@/lib/server/guard'
 import { getRequestContext } from '@/lib/server/session'
 import { getOrCreateDepositAddress } from '@/lib/server/transfers'
 
@@ -22,7 +22,7 @@ import { getOrCreateDepositAddress } from '@/lib/server/transfers'
  */
 export const GET = withErrorHandling(
   async (request: Request, { params }: { params: Promise<{ assetId: string }> }) => {
-    const guard = await requireKycVerified()
+    const guard = await requireUser()
     if (!guard.ok) return guard.response
 
     const { assetId } = await params

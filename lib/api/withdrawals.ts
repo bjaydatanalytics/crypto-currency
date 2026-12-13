@@ -66,8 +66,6 @@ export interface WithdrawalRequest {
   /** Decimal string in asset units — never a float. */
   amount: string
   addressId: string
-  /** Re-checked at the moment funds would leave; six digits. */
-  totpCode: string
   idempotencyKey: string
 }
 

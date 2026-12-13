@@ -31,7 +31,6 @@ export interface AuthResponse {
   demo?: boolean
   message?: string
   /** Set when the account has 2FA and the request carried no code yet. */
-  requiresTwoFactor?: boolean
   emailVerified?: boolean
 }
 
@@ -104,7 +103,6 @@ export interface AccountSummary {
   user: User
   emailVerified: boolean
   /** Prompts a re-issue before someone runs out and locks themselves out. */
-  recoveryCodesRemaining: number
 }
 
 /**
@@ -117,13 +115,11 @@ export interface AccountSummary {
 export async function fetchAccount(): Promise<AccountSummary> {
   const response = await request<{
     user: User & { emailVerified?: boolean }
-    recoveryCodesRemaining: number
-  }>('/auth/me')
+    }>('/auth/me')
 
   return {
     user: response.user,
     emailVerified: Boolean(response.user.emailVerified),
-    recoveryCodesRemaining: response.recoveryCodesRemaining,
   }
 }
 

@@ -44,12 +44,19 @@ export const registerSchema = z.object({
   acceptedTerms: z
     .boolean()
     .refine((value) => value, 'You must accept the terms to create an account.'),
+  /**
+   * Optional referral code, from the ?ref= on the link they followed.
+   *
+   * An unknown code is not a validation failure — it must not block a signup.
+   * It is resolved after the account exists and simply leaves the referral
+   * unattributed if it matches nobody.
+   */
+  referralCode: z.string().trim().max(16).optional(),
 })
 
 export const loginSchema = z.object({
   email: emailSchema,
   password: z.string().min(1, 'Enter your password.').max(200),
-  totpCode: z.string().trim().max(16).optional(),
   remember: z.boolean().optional(),
 })
 
@@ -58,17 +65,6 @@ export const forgotPasswordSchema = z.object({ email: emailSchema })
 export const resetPasswordSchema = z.object({
   token: z.string().min(10).max(200),
   password: passwordSchema,
-})
-
-export const enableTwoFactorSchema = z.object({
-  code: z
-    .string()
-    .trim()
-    .regex(/^\d{6}$/, 'Enter the six-digit code from your authenticator app.'),
-})
-
-export const disableTwoFactorSchema = z.object({
-  password: z.string().min(1, 'Enter your password.').max(200),
 })
 
 export const changePasswordSchema = z.object({
@@ -95,21 +91,9 @@ export const updateProfileSchema = z.object({
     .or(z.literal('')),
 })
 
-/**
- * KYC submission.
- *
- * Note what is absent: no document images, no passport or ID numbers. Those go
- * directly to the KYC provider, which is built and contracted to hold them.
- * This endpoint records only that a submission was made and its reference.
- */
-export const kycSubmitSchema = z.object({
-  providerReference: z.string().trim().min(1).max(128),
-})
-
 export const adminUserQuerySchema = z.object({
   search: z.string().trim().max(200).optional(),
   status: z.enum(['active', 'suspended', 'closed']).optional(),
-  kycStatus: z.enum(['unverified', 'pending', 'verified', 'rejected']).optional(),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(25),
 })
@@ -539,6 +523,5 @@ export const updatePlanSchema = z
 
 export const adminUpdateUserSchema = z.object({
   status: z.enum(['active', 'suspended', 'closed']).optional(),
-  kycStatus: z.enum(['unverified', 'pending', 'verified', 'rejected']).optional(),
   rejectionReason: z.string().trim().max(500).optional(),
 })

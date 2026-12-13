@@ -31,7 +31,6 @@ import { verifyLedgerIntegrity } from './ledger'
 
 export interface AdminQueue {
   /** Identity decisions outstanding. Nobody in here can deposit. */
-  awaitingKyc: number
   /** Recorded, not yet credited. */
   pendingDeposits: number
   /** Of those, past their confirmation threshold and creditable now. */
@@ -49,7 +48,6 @@ export interface AdminQueue {
 export interface AdminTotals {
   users: number
   newUsers7d: number
-  verifiedUsers: number
   activeInvestments: number
   publishedPlans: number
   draftPlans: number
@@ -67,7 +65,6 @@ export interface RecentUser {
   id: string
   name: string
   email: string
-  verification: string
   joined: string
 }
 
@@ -96,7 +93,6 @@ export async function getAdminOverview(): Promise<AdminOverview> {
 
   const [
     userRows,
-    kycRows,
     depositRows,
     withdrawalRows,
     investmentRows,
@@ -113,16 +109,8 @@ export async function getAdminOverview(): Promise<AdminOverview> {
       .select({
         total: count(),
         recent: sql<number>`count(*) filter (where ${users.createdAt} >= ${sevenDaysAgo})::int`,
-        verified: sql<number>`count(*) filter (where ${users.kycStatus} = 'verified')::int`,
       })
       .from(users),
-
-    // Both states block a deposit, so both belong in the queue: "pending" is a
-    // submission awaiting review, "unverified" is somebody who never submitted.
-    db
-      .select({ value: count() })
-      .from(users)
-      .where(inArray(users.kycStatus, ['pending', 'unverified'])),
 
     db
       .select({
@@ -195,7 +183,6 @@ export async function getAdminOverview(): Promise<AdminOverview> {
         firstName: users.firstName,
         lastName: users.lastName,
         email: users.email,
-        kycStatus: users.kycStatus,
         createdAt: users.createdAt,
       })
       .from(users)
@@ -217,7 +204,6 @@ export async function getAdminOverview(): Promise<AdminOverview> {
   }
 
   const queue: AdminQueue = {
-    awaitingKyc: kycRows[0]?.value ?? 0,
     pendingDeposits: depositRows[0]?.pending ?? 0,
     creditableDeposits: depositRows[0]?.creditable ?? 0,
     pendingWithdrawals: withdrawalRows[0]?.pendingApproval ?? 0,
@@ -231,7 +217,6 @@ export async function getAdminOverview(): Promise<AdminOverview> {
     totals: {
       users: userRows[0]?.total ?? 0,
       newUsers7d: userRows[0]?.recent ?? 0,
-      verifiedUsers: userRows[0]?.verified ?? 0,
       activeInvestments: investmentRows[0]?.active ?? 0,
       publishedPlans: planRows[0]?.published ?? 0,
       draftPlans: planRows[0]?.drafts ?? 0,
@@ -247,7 +232,6 @@ export async function getAdminOverview(): Promise<AdminOverview> {
       id: row.id,
       name: `${row.firstName} ${row.lastName}`,
       email: row.email,
-      verification: row.kycStatus,
       joined: row.createdAt.toISOString(),
     })),
     clear: Object.values(queue).every((value) => value === 0),

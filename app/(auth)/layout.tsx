@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { getBrand } from '@/lib/server/site-settings'
 import { ArrowLeft, LineChart, Lock, PieChart } from 'lucide-react'
 import { Logo } from '@/components/brand/logo'
 import { brand } from '@/lib/config'
@@ -9,7 +10,9 @@ const highlights = [
   { Icon: Lock, title: 'Account controls', body: 'Two-factor authentication and session management.' },
 ]
 
-export default function AuthLayout({ children }: { children: React.ReactNode }) {
+export default async function AuthLayout({ children }: { children: React.ReactNode }) {
+  const brand = await getBrand()
+
   return (
     <div className="flex min-h-screen">
       {/* Brand panel — decorative, so it is hidden from assistive tech on small screens by simply not rendering */}

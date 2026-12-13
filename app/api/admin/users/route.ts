@@ -1,6 +1,6 @@
 import { and, count, desc, ilike, eq, or, type SQL } from 'drizzle-orm'
 import { db } from '@/db'
-import { kycRecords, users } from '@/db/schema'
+import { users } from '@/db/schema'
 import { badRequest, ok, withErrorHandling } from '@/lib/server/api'
 import { AuditAction, recordAudit } from '@/lib/server/audit'
 import { requireAdmin } from '@/lib/server/guard'
@@ -21,7 +21,7 @@ export const GET = withErrorHandling(async (request: Request) => {
   const parsed = adminUserQuerySchema.safeParse(Object.fromEntries(url.searchParams))
   if (!parsed.success) return badRequest('Invalid query parameters.')
 
-  const { search, status, kycStatus, page, pageSize } = parsed.data
+  const { search, status, page, pageSize } = parsed.data
 
   const filters: SQL[] = []
   if (search) {
@@ -35,7 +35,6 @@ export const GET = withErrorHandling(async (request: Request) => {
     if (match) filters.push(match)
   }
   if (status) filters.push(eq(users.status, status))
-  if (kycStatus) filters.push(eq(users.kycStatus, kycStatus))
 
   const where = filters.length > 0 ? and(...filters) : undefined
 
@@ -48,20 +47,14 @@ export const GET = withErrorHandling(async (request: Request) => {
         email: users.email,
         role: users.role,
         status: users.status,
-        kycStatus: users.kycStatus,
         emailVerifiedAt: users.emailVerifiedAt,
         createdAt: users.createdAt,
         lastLoginAt: users.lastLoginAt,
         // The reviewer needs to see whether anything was actually submitted.
         // Approving someone who never filed documents is a different decision
         // from approving someone who did, and the screen must not blur the two.
-        kycSubmittedAt: kycRecords.submittedAt,
-        kycProvider: kycRecords.provider,
-        kycProviderReference: kycRecords.providerReference,
-        kycRejectionReason: kycRecords.rejectionReason,
       })
       .from(users)
-      .leftJoin(kycRecords, eq(kycRecords.userId, users.id))
       .where(where)
       .orderBy(desc(users.createdAt))
       .limit(pageSize)
@@ -73,7 +66,7 @@ export const GET = withErrorHandling(async (request: Request) => {
     actorId: guard.user.id,
     actorRole: 'admin',
     action: AuditAction.AdminViewedUsers,
-    metadata: { search, status, kycStatus, page, returned: rows.length },
+    metadata: { search, status, page, returned: rows.length },
     context: await getRequestContext(),
   })
 
@@ -84,14 +77,9 @@ export const GET = withErrorHandling(async (request: Request) => {
       email: row.email,
       role: row.role,
       status: row.status,
-      verification: row.kycStatus,
       emailVerified: Boolean(row.emailVerifiedAt),
       joined: row.createdAt.toISOString(),
       lastLoginAt: row.lastLoginAt?.toISOString() ?? null,
-      kycSubmittedAt: row.kycSubmittedAt?.toISOString() ?? null,
-      kycProvider: row.kycProvider,
-      kycProviderReference: row.kycProviderReference,
-      kycRejectionReason: row.kycRejectionReason,
       /**
        * Whether this account can actually deposit.
        *
@@ -99,7 +87,6 @@ export const GET = withErrorHandling(async (request: Request) => {
        * the product. Kept as its own field rather than inferred in the client,
        * so if another gate is added later every admin screen picks it up.
        */
-      canDeposit: row.kycStatus === 'verified',
     })),
     page,
     pageSize,

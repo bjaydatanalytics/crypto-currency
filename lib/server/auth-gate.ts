@@ -54,7 +54,16 @@ export async function gateAdmin(): Promise<User | null> {
   const { getCurrentSession } = await import('./session')
   const session = await getCurrentSession()
 
-  if (!session) redirect('/login')
+  // Its own sign-in page, not the customer one: an operator arriving at
+  // /admin should be asked for admin credentials rather than bounced through
+  // the customer login and left to find their way back.
+  if (!session) redirect('/admin/login')
+
+  /*
+   * A signed-in customer is sent to their own dashboard rather than shown a
+   * refusal. Answering "forbidden" would confirm an admin surface exists at
+   * this URL to anyone with an ordinary account.
+   */
   if (session.user.role !== 'admin') redirect('/dashboard')
 
   return session.user

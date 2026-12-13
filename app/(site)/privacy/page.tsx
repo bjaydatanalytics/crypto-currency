@@ -2,15 +2,21 @@ import type { Metadata } from 'next'
 import { LegalNotice, PageHeader, Prose } from '@/components/layout/page-header'
 import { Reveal } from '@/components/ui/reveal'
 import { Section } from '@/components/ui/section'
-import { brand } from '@/lib/config'
+import { getBrand } from '@/lib/server/site-settings'
 
-export const metadata: Metadata = {
+export async function generateMetadata(): Promise<Metadata> {
+  const brand = await getBrand()
+
+  return {
   title: 'Privacy Policy',
   description: `How ${brand.name} collects, uses, stores and shares personal data, and the rights you have over it.`,
   alternates: { canonical: '/privacy' },
 }
+}
 
-export default function PrivacyPage() {
+export default async function PrivacyPage() {
+  const brand = await getBrand()
+
   return (
     <>
       <PageHeader

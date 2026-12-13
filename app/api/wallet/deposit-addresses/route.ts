@@ -12,7 +12,7 @@ import { requireUser } from '@/lib/server/guard'
  * glance which assets can be funded and which cannot.
  *
  * Deliberately weaker than the per-asset endpoint: `requireUser` rather
- * than `requireKycVerified`, because listing which assets *have* an address is
+ * than `requireUser`, because listing which assets *have* an address is
  * not the same as handing someone a destination to send funds to. The addresses
  * themselves still only ever belong to the caller — the query is scoped by
  * user id, never by a parameter the client controls.

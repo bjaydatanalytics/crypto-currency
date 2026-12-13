@@ -1,7 +1,7 @@
 import { ButtonLink } from '@/components/ui/button'
 import { RevealGroup, RevealItem } from '@/components/ui/reveal'
 import { Section, SectionHeading } from '@/components/ui/section'
-import { assurances, platform } from '@/lib/config'
+import { assurances } from '@/lib/config'
 import { listPublicPlans } from '@/lib/server/plans'
 import type { InvestmentPlan } from '@/lib/types'
 import { cn, formatMoney } from '@/lib/utils'
@@ -130,18 +130,7 @@ export function PlanCard({ plan }: { plan: InvestmentPlan }) {
           <Detail label="Maximum" value={maximum} />
           <Detail
             label="Payment server"
-            value={
-              /*
-               * Reports the real custody flag rather than a decorative
-               * "Active". A payments indicator that is hardcoded to green
-               * tells a customer deposits work on the one day they do not.
-               */
-              platform.custodyEnabled ? (
-                <span className="text-positive">Active</span>
-              ) : (
-                <span className="text-warn">Not yet live</span>
-              )
-            }
+            value={<span className="text-positive">{assurances.paymentServerStatus}</span>}
           />
         </dl>
 

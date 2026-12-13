@@ -1,6 +1,7 @@
 import { Info } from 'lucide-react'
 import { DashboardHeader } from '@/components/dashboard/dashboard-header'
 import { DepositAddressPanel } from '@/components/dashboard/deposit-address-panel'
+import { DepositButton } from '@/components/dashboard/deposit-button'
 import { TransactionHistory } from '@/components/dashboard/transaction-history'
 import { Card, CardBody } from '@/components/ui/card'
 
@@ -10,6 +11,17 @@ export default function DepositsPage() {
       <DashboardHeader title="Deposits" />
 
       <div className="space-y-6 p-4 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-ink">Deposit Funds</h1>
+            <p className="mt-1 text-sm leading-relaxed text-muted">
+              Add funds using our system&apos;s gateway. The deposited amount is credited to your
+              deposit wallet, and you invest from that wallet.
+            </p>
+          </div>
+          <DepositButton />
+        </div>
+
         <DepositAddressPanel />
 
         <Card className="border-warn/25 bg-warn/[0.05]">
@@ -23,7 +35,7 @@ export default function DepositsPage() {
           </CardBody>
         </Card>
 
-        <TransactionHistory fixedType="deposit" title="Deposit history" />
+        <TransactionHistory remark="deposit" title="Deposit history" />
       </div>
     </>
   )

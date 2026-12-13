@@ -15,7 +15,6 @@ import { request, withFallback } from './client'
 /* ------------------------------------------------------------------ */
 
 export interface AdminQueue {
-  awaitingKyc: number
   pendingDeposits: number
   creditableDeposits: number
   pendingWithdrawals: number
@@ -29,7 +28,6 @@ export interface AdminOverviewData {
   totals: {
     users: number
     newUsers7d: number
-    verifiedUsers: number
     activeInvestments: number
     publishedPlans: number
     draftPlans: number
@@ -52,8 +50,7 @@ export interface AdminOverviewData {
     id: string
     name: string
     email: string
-    verification: string
-    joined: string
+      joined: string
   }>
   clear: boolean
 }
@@ -94,7 +91,6 @@ export async function listUsers(search = ''): Promise<ApiResult<AdminUserRow[]>>
 /* User administration                                                 */
 /* ------------------------------------------------------------------ */
 
-export type VerificationDecision = 'verified' | 'rejected' | 'pending' | 'unverified'
 export type AccountStatus = 'active' | 'suspended' | 'closed'
 
 /** A user row with everything a compliance reviewer needs to decide. */
@@ -104,17 +100,11 @@ export interface AdminUserRecord {
   email: string
   role: 'user' | 'admin'
   status: AccountStatus
-  verification: VerificationDecision
   emailVerified: boolean
   joined: string
   lastLoginAt: string | null
   /** Null when the customer never submitted anything to a KYC provider. */
-  kycSubmittedAt: string | null
-  kycProvider: string | null
-  kycProviderReference: string | null
-  kycRejectionReason: string | null
   /** True when the account has cleared every gate on funding — currently KYC. */
-  canDeposit: boolean
 }
 
 export interface AdminUserPage {
@@ -132,7 +122,6 @@ export interface AdminUserPage {
  */
 export async function fetchUsers(filter?: {
   search?: string
-  kycStatus?: VerificationDecision
   status?: AccountStatus
   page?: number
   pageSize?: number
@@ -140,7 +129,6 @@ export async function fetchUsers(filter?: {
   return request<AdminUserPage>('/admin/users', {
     query: {
       search: filter?.search || undefined,
-      kycStatus: filter?.kycStatus,
       status: filter?.status,
       page: filter?.page,
       pageSize: filter?.pageSize,
@@ -154,16 +142,6 @@ export async function fetchUsers(filter?: {
  * `rejectionReason` is required by the server when rejecting — the customer is
  * entitled to know why they were refused.
  */
-export async function decideVerification(
-  userId: string,
-  kycStatus: VerificationDecision,
-  rejectionReason?: string,
-): Promise<{ user: { id: string; verification: string } }> {
-  return request(`/admin/users/${userId}`, {
-    method: 'PATCH',
-    body: { kycStatus, ...(rejectionReason ? { rejectionReason } : {}) },
-  })
-}
 
 /** Suspending revokes every live session immediately, server-side. */
 export async function setAccountStatus(
@@ -178,7 +156,6 @@ export interface AdminUserSearchResult {
   name: string
   email: string
   status: string
-  verification: string
 }
 
 /**

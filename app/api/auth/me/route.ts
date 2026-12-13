@@ -5,20 +5,13 @@ import { badRequest, ok, parseBody, withErrorHandling } from '@/lib/server/api'
 import { AuditAction, recordAudit } from '@/lib/server/audit'
 import { publicUser, requireUser } from '@/lib/server/guard'
 import { getRequestContext } from '@/lib/server/session'
-import { countUnusedRecoveryCodes } from '@/lib/server/totp'
 import { updateProfileSchema } from '@/lib/server/validation'
 
 export const GET = withErrorHandling(async () => {
   const guard = await requireUser()
   if (!guard.ok) return guard.response
 
-  // Surfaced so the UI can prompt a re-issue before the user runs out and
-  // locks themselves out of their own account.
-  const recoveryCodesRemaining = guard.user.totpEnabledAt
-    ? await countUnusedRecoveryCodes(guard.user.id)
-    : 0
-
-  return ok({ user: publicUser(guard.user), recoveryCodesRemaining })
+  return ok({ user: publicUser(guard.user) })
 })
 
 /**

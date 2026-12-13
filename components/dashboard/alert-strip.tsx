@@ -61,10 +61,7 @@ export function AccountAlerts() {
   const { summary } = useSummary()
 
   const emptyBalance = summary.wallets.deposit.usd === 0 && summary.wallets.locked.usd === 0
-  // Null account means no backend; nagging a non-existent user about 2FA is noise.
-  const needsTwoFactor = account !== null && !account.twoFactorEnabled
-
-  if (!emptyBalance && !needsTwoFactor) return null
+  if (!emptyBalance) return null
 
   return (
     <div className="space-y-3">
@@ -75,13 +72,6 @@ export function AccountAlerts() {
         </AlertStrip>
       )}
 
-      {needsTwoFactor && (
-        <AlertStrip tone="warn" Icon={ShieldAlert} title="2FA Authentication">
-          To keep your account safe, please enable{' '}
-          <InlineLink href="/dashboard/security#two-factor">2FA</InlineLink> security. It adds a
-          second check before anyone can sign in or move funds.
-        </AlertStrip>
-      )}
     </div>
   )
 }

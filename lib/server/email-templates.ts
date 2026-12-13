@@ -1,5 +1,5 @@
 import 'server-only'
-import { brand } from '@/lib/config'
+import type { Brand } from '@/lib/server/site-settings'
 
 /**
  * Email templates.
@@ -32,12 +32,13 @@ const COLORS = {
 }
 
 function layout(options: {
+  brand: Brand
   heading: string
   body: string
   cta?: { label: string; url: string }
   footnote?: string
 }) {
-  const { heading, body, cta, footnote } = options
+  const { brand, heading, body, cta, footnote } = options
 
   return `<!doctype html>
 <html lang="en">
@@ -100,16 +101,17 @@ function escapeHtml(value: string) {
 
 const escapeAttr = escapeHtml
 
-const SECURITY_FOOTER =
+const securityFooter = (brand: Brand) =>
   `${brand.name} will never ask for your password, two-factor codes or recovery codes.\n` +
   `We will never ask you to move funds to a "safe" address.`
 
 /* ------------------------------------------------------------------ */
 
-export function passwordResetEmail(link: string): RenderedEmail {
+export function passwordResetEmail(brand: Brand, link: string): RenderedEmail {
   return {
     subject: 'Reset your password',
     html: layout({
+      brand,
       heading: 'Reset your password',
       body: '<p style="margin:0;">Use the button below to set a new password. Every device signed in to your account will be signed out.</p>',
       cta: { label: 'Set a new password', url: link },
@@ -126,7 +128,7 @@ export function passwordResetEmail(link: string): RenderedEmail {
       'This link expires in 1 hour and can be used once.',
       'If you did not request this, ignore it — your password has not changed.',
       '',
-      SECURITY_FOOTER,
+      securityFooter(brand),
     ].join('\n'),
   }
 }
@@ -138,11 +140,12 @@ export function passwordResetEmail(link: string): RenderedEmail {
  * first discovers their account was taken over, so it goes out on success —
  * not only on failure — and always tells them what to do next.
  */
-export function securityAlertEmail(event: string, occurredAt: Date): RenderedEmail {
+export function securityAlertEmail(brand: Brand, event: string, occurredAt: Date): RenderedEmail {
   const when = occurredAt.toUTCString()
   return {
     subject: 'Security change on your account',
     html: layout({
+      brand,
       heading: 'Security change on your account',
       body:
         `<p style="margin:0 0 10px;"><strong style="color:${COLORS.ink};">${escapeHtml(event)}</strong></p>` +
@@ -159,7 +162,7 @@ export function securityAlertEmail(event: string, occurredAt: Date): RenderedEma
       'If this was not you: reset your password immediately, sign out all other',
       'devices from your security settings, and contact support.',
       '',
-      SECURITY_FOOTER,
+      securityFooter(brand),
     ].join('\n'),
   }
 }
@@ -177,6 +180,7 @@ export function securityAlertEmail(event: string, occurredAt: Date): RenderedEma
  * customers to click one is a disservice.
  */
 export function transactionEmail(options: {
+  brand: Brand
   kind: 'deposit' | 'withdrawal'
   amount: string
   asset: string
@@ -184,7 +188,7 @@ export function transactionEmail(options: {
   txHash?: string | null
   occurredAt: Date
 }): RenderedEmail {
-  const { kind, amount, asset, network, txHash, occurredAt } = options
+  const { brand, kind, amount, asset, network, txHash, occurredAt } = options
   const credited = kind === 'deposit'
   const heading = credited ? 'Deposit credited' : 'Withdrawal sent'
   const line = credited
@@ -199,6 +203,7 @@ export function transactionEmail(options: {
   return {
     subject: heading,
     html: layout({
+      brand,
       heading,
       body:
         `<p style="margin:0 0 12px;"><strong style="color:${COLORS.ink};">${escapeHtml(line)}</strong></p>` +
@@ -219,7 +224,7 @@ export function transactionEmail(options: {
       '',
       'If you do not recognise this, contact support immediately.',
       '',
-      SECURITY_FOOTER,
+      securityFooter(brand),
     ].join('\n'),
   }
 }
@@ -236,11 +241,12 @@ export function transactionEmail(options: {
  * a message about your account containing a button to click is the shape of
  * every phishing attempt, and training people to click one is a disservice.
  */
-export function supportReplyEmail(subject: string, occurredAt: Date): RenderedEmail {
+export function supportReplyEmail(brand: Brand, subject: string, occurredAt: Date): RenderedEmail {
   const when = occurredAt.toUTCString()
   return {
     subject: 'Support replied to your ticket',
     html: layout({
+      brand,
       heading: 'Support replied to your ticket',
       body:
         `<p style="margin:0 0 10px;">There is a new reply on your ticket <strong style="color:${COLORS.ink};">${escapeHtml(subject)}</strong>.</p>` +
@@ -257,7 +263,7 @@ export function supportReplyEmail(subject: string, occurredAt: Date): RenderedEm
       'Sign in and open Support to read it. The reply is not included here',
       'because support threads can contain account details.',
       '',
-      SECURITY_FOOTER,
+      securityFooter(brand),
     ].join('\n'),
   }
 }

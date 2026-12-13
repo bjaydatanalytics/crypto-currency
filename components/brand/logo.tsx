@@ -1,5 +1,7 @@
+'use client'
+
 import Link from 'next/link'
-import { brand } from '@/lib/config'
+import { useBrand } from './brand-provider'
 import { cn } from '@/lib/utils'
 
 /**
@@ -47,6 +49,8 @@ interface LogoProps {
 }
 
 export function Logo({ className, markOnly, href = '/' }: LogoProps) {
+  const brand = useBrand()
+
   return (
     <Link
       href={href}

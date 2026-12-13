@@ -111,13 +111,6 @@ export default function AdminOverviewPage() {
           icon: <ArrowDownToLine className="h-4 w-4" aria-hidden="true" />,
         },
         {
-          label: 'Verification decisions',
-          count: data.queue.awaitingKyc,
-          href: '/admin/users',
-          hint: 'None of these accounts can deposit until approved.',
-          icon: <UserCheck className="h-4 w-4" aria-hidden="true" />,
-        },
-        {
           label: 'Support tickets needing a reply',
           count: data.queue.awaitingSupport,
           href: '/admin/support',
@@ -279,7 +272,7 @@ export default function AdminOverviewPage() {
                 {
                   label: 'Customers',
                   value: formatNumber(data.totals.users),
-                  hint: `${data.totals.verifiedUsers} verified · ${data.totals.newUsers7d} new this week`,
+                  hint: `${data.totals.newUsers7d} new this week`,
                   icon: <Users className="h-4 w-4" aria-hidden="true" />,
                 },
                 {
@@ -382,7 +375,6 @@ export default function AdminOverviewPage() {
                     <Tr>
                       <Th>Name</Th>
                       <Th>Email</Th>
-                      <Th>Verification</Th>
                       <Th>Joined</Th>
                     </Tr>
                   </Thead>
@@ -391,13 +383,6 @@ export default function AdminOverviewPage() {
                       <Tr key={user.id}>
                         <Td className="font-medium text-ink">{user.name}</Td>
                         <Td className="text-muted">{user.email}</Td>
-                        <Td>
-                          <StatusBadge
-                            status={
-                              user.verification as 'verified' | 'unverified' | 'pending' | 'rejected'
-                            }
-                          />
-                        </Td>
                         <Td className="text-muted">{formatDate(user.joined)}</Td>
                       </Tr>
                     ))}

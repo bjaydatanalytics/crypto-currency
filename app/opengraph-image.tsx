@@ -1,5 +1,6 @@
 import { ImageResponse } from 'next/og'
-import { brand } from '@/lib/config'
+import { brand as siteConfig } from '@/lib/config'
+import { getBrand } from '@/lib/server/site-settings'
 
 /**
  * Open Graph / Twitter card image.
@@ -9,11 +10,15 @@ import { brand } from '@/lib/config'
  * brand config rather than needing a designer round-trip on every rename.
  */
 
-export const alt = `${brand.name} — ${brand.tagline}`
+/* A module constant, so it cannot read the database. Keeps the compiled
+   default — alt text is the one place a stale name costs nothing. */
+export const alt = `${siteConfig.name} — ${siteConfig.tagline}`
 export const size = { width: 1200, height: 630 }
 export const contentType = 'image/png'
 
-export default function OpengraphImage() {
+export default async function OpengraphImage() {
+  const brand = await getBrand()
+
   return new ImageResponse(
     (
       <div

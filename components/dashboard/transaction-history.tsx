@@ -1,154 +1,156 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
-import { Receipt, Search } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { Receipt } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardBody, CardHeader, CardTitle } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
-import { Input } from '@/components/ui/input'
-import { Select } from '@/components/ui/select'
 import { SkeletonRows } from '@/components/ui/skeleton'
-import { Tabs } from '@/components/ui/tabs'
-import { listTransactions } from '@/lib/api/transactions'
-import type { Paginated, Transaction, TransactionStatus, TransactionType } from '@/lib/types'
-import { TransactionsTable } from './transactions-table'
+import {
+  listMyTransactions,
+  type Remark,
+  type TransactionHistoryPage,
+} from '@/lib/api/transaction-history'
+import { cn, formatDate } from '@/lib/utils'
+
+/**
+ * A narrow slice of the ledger, pinned to one kind of movement.
+ *
+ * Used by the Deposits screen. The full history with every filter lives at
+ * `/dashboard/transactions`; this is the same data, pre-filtered, so a
+ * customer looking at deposits is not handed the whole ledger.
+ *
+ * Reads the same `/api/transactions` shape as that page. It previously read an
+ * older shape — `type`, `usdValue`, `status`, a numeric `amount` — and when
+ * that route was rebuilt around ledger remarks this component kept asking for
+ * fields the response no longer had. `typeIcon[tx.type]` then resolved to
+ * `undefined`, and rendering an undefined component is what threw the page
+ * into its error boundary. Both sides now use one type, so the compiler
+ * catches the next such change instead of the customer.
+ */
 
 const PAGE_SIZE = 8
 
-const statusOptions = [
-  { value: 'all', label: 'All statuses' },
-  { value: 'completed', label: 'Completed' },
-  { value: 'pending', label: 'Pending' },
-  { value: 'failed', label: 'Failed' },
-]
+/** Trims the ledger's full-scale decimals without altering the value. */
+function trimZeros(value: string): string {
+  const bare = value.startsWith('-') ? value.slice(1) : value
+  const trimmed = bare.includes('.') ? bare.replace(/\.?0+$/, '') : bare
+  return trimmed || '0'
+}
 
-/**
- * Filterable transaction history.
- *
- * `fixedType` pins the view to one kind of transaction — used by the Deposits
- * and Withdrawals screens, which are the same list narrowed to one type.
- */
 export function TransactionHistory({
-  fixedType,
+  remark,
   title = 'Transaction history',
 }: {
-  fixedType?: TransactionType
+  /** Pins the list to one movement type, e.g. `deposit`. */
+  remark?: Remark
   title?: string
 }) {
-  const [type, setType] = useState<TransactionType | 'all'>(fixedType ?? 'all')
-  const [status, setStatus] = useState<TransactionStatus | 'all'>('all')
-  const [search, setSearch] = useState('')
+  const [result, setResult] = useState<TransactionHistoryPage | null>(null)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const [page, setPage] = useState(1)
-  const [result, setResult] = useState<Paginated<Transaction> | null>(null)
 
-  // Any filter change invalidates the current page
-  useEffect(() => {
-    setPage(1)
-  }, [type, status, search])
-
-  useEffect(() => {
-    let active = true
-    setResult(null)
-    listTransactions({ type, status, search, page, pageSize: PAGE_SIZE }).then(({ data }) => {
-      if (active) setResult(data)
-    })
-    return () => {
-      active = false
+  const load = useCallback(async () => {
+    try {
+      setResult(null)
+      setResult(
+        await listMyTransactions({ remark: remark ?? 'any', page, pageSize: PAGE_SIZE }),
+      )
+      setLoadError(null)
+    } catch (cause) {
+      setLoadError(cause instanceof Error ? cause.message : 'Could not load that history.')
+      setResult({ items: [], page: 1, pageSize: PAGE_SIZE, total: 0 })
     }
-  }, [type, status, search, page])
+  }, [remark, page])
 
-  const totalPages = useMemo(
-    () => (result ? Math.max(1, Math.ceil(result.total / result.pageSize)) : 1),
-    [result],
-  )
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  const lastPage = result ? Math.max(1, Math.ceil(result.total / result.pageSize)) : 1
 
   return (
     <Card>
-      <CardHeader className="flex-col items-start gap-4">
+      <CardHeader>
         <CardTitle>{title}</CardTitle>
-
-        <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="min-w-0 flex-1">
-            <Input
-              type="search"
-              placeholder="Search by asset or detail"
-              aria-label="Search transactions"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              icon={<Search className="h-4 w-4" />}
-            />
-          </div>
-          <div className="sm:w-44">
-            <Select
-              aria-label="Filter by status"
-              options={statusOptions}
-              value={status}
-              onChange={(e) => setStatus(e.target.value as TransactionStatus | 'all')}
-            />
-          </div>
-        </div>
-
-        {!fixedType && (
-          <Tabs
-            items={[
-              { value: 'all', label: 'All' },
-              { value: 'deposit', label: 'Deposits' },
-              { value: 'withdrawal', label: 'Withdrawals' },
-              { value: 'trade', label: 'Trades' },
-              { value: 'transfer', label: 'Transfers' },
-            ]}
-            value={type}
-            onChange={(value) => setType(value as TransactionType | 'all')}
-            size="sm"
-            className="w-full"
-          />
+        {result && result.total > 0 && (
+          <p className="text-[13px] text-muted">{result.total} total</p>
         )}
       </CardHeader>
 
-      <CardBody className="p-4 sm:p-0">
-        {!result ? (
-          <div className="p-1 sm:p-5">
-            <SkeletonRows rows={6} />
+      <CardBody>
+        {loadError ? (
+          <div>
+            <p className="text-sm font-medium text-negative">Could not load that history</p>
+            <p className="mt-1 text-sm leading-relaxed text-ink/75">{loadError}</p>
+            <Button variant="secondary" size="sm" className="mt-4" onClick={() => void load()}>
+              Try again
+            </Button>
           </div>
+        ) : result === null ? (
+          <SkeletonRows rows={4} />
         ) : result.items.length === 0 ? (
           <EmptyState
-            icon={<Receipt className="h-5 w-5" />}
-            title="No transactions found"
-            description="Nothing matches the current filters. Try clearing the search or changing the status."
+            icon={<Receipt className="h-5 w-5" aria-hidden="true" />}
+            title="Nothing here yet"
+            description="Movements appear here once they have been recorded on the ledger."
             className="border-0"
           />
         ) : (
-          <TransactionsTable transactions={result.items} />
+          <>
+            <ul className="space-y-3">
+              {result.items.map((tx) => (
+                <li
+                  key={`${tx.id}-${tx.assetId}`}
+                  className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-line p-3.5"
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-ink">{tx.remarkLabel}</p>
+                    <p className="mt-0.5 text-[13px] text-muted">
+                      {formatDate(tx.date, 'datetime')}
+                      <span className="mx-1.5">·</span>
+                      <span className="num">#{tx.reference}</span>
+                    </p>
+                  </div>
+                  <p
+                    className={cn(
+                      'num shrink-0 text-sm font-semibold',
+                      tx.direction === 'plus' ? 'text-positive' : 'text-negative',
+                    )}
+                  >
+                    {tx.direction === 'plus' ? '+' : '−'}
+                    {trimZeros(tx.amount)} {tx.symbol}
+                  </p>
+                </li>
+              ))}
+            </ul>
+
+            {lastPage > 1 && (
+              <div className="mt-4 flex items-center justify-between gap-3">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={result.page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  Previous
+                </Button>
+                <p className="text-[13px] text-muted">
+                  Page {result.page} of {lastPage}
+                </p>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={result.page >= lastPage}
+                  onClick={() => setPage((p) => p + 1)}
+                >
+                  Next
+                </Button>
+              </div>
+            )}
+          </>
         )}
       </CardBody>
-
-      {result && result.total > PAGE_SIZE && (
-        <div className="flex items-center justify-between gap-4 border-t border-line p-4">
-          <p className="text-xs text-muted">
-            Page <span className="num">{result.page}</span> of{' '}
-            <span className="num">{totalPages}</span> ·{' '}
-            <span className="num">{result.total}</span> records
-          </p>
-          <div className="flex gap-2">
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-            >
-              Previous
-            </Button>
-            <Button
-              size="sm"
-              variant="secondary"
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            >
-              Next
-            </Button>
-          </div>
-        </div>
-      )}
     </Card>
   )
 }

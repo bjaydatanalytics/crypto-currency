@@ -592,7 +592,6 @@ export async function listUsersAwaitingAddress(limit = 50) {
       email: users.email,
       firstName: users.firstName,
       lastName: users.lastName,
-      kycStatus: users.kycStatus,
       createdAt: users.createdAt,
     })
     .from(users)
