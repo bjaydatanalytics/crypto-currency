@@ -23,6 +23,7 @@ import {
 } from 'lucide-react'
 import { LogoMark } from '@/components/brand/logo'
 import { Badge } from '@/components/ui/badge'
+import { NotificationBell } from '@/components/notifications/notification-bell'
 import { useBrand } from '@/components/brand/brand-provider'
 import { cn } from '@/lib/utils'
 
@@ -163,17 +164,20 @@ export function AdminShell({
               <h1 className="truncate text-base font-semibold text-ink sm:text-lg">{title}</h1>
               {description && <p className="truncate text-xs text-muted">{description}</p>}
             </div>
-            <Badge
-              tone={data === 'live' ? 'success' : 'warn'}
-              className="ml-auto shrink-0 normal-case tracking-normal"
-              title={
-                data === 'live'
-                  ? 'Real records from the database. Actions here have real effects.'
-                  : 'Sample figures for layout only — not this platform’s data.'
-              }
-            >
-              {data === 'live' ? 'Live data' : 'Mock data'}
-            </Badge>
+            <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
+              <Badge
+                tone={data === 'live' ? 'success' : 'warn'}
+                className="hidden shrink-0 normal-case tracking-normal sm:inline-flex"
+                title={
+                  data === 'live'
+                    ? 'Real records from the database. Actions here have real effects.'
+                    : 'Sample figures for layout only — not this platform’s data.'
+                }
+              >
+                {data === 'live' ? 'Live data' : 'Mock data'}
+              </Badge>
+              <NotificationBell />
+            </div>
           </div>
         </header>
 

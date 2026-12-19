@@ -9,7 +9,13 @@
 
 import { request } from './client'
 
-export type DepositStatus = 'detected' | 'confirming' | 'credited' | 'failed' | 'rejected'
+export type DepositStatus =
+  | 'pending_review'
+  | 'detected'
+  | 'confirming'
+  | 'credited'
+  | 'failed'
+  | 'rejected'
 
 export interface DepositRow {
   id: string

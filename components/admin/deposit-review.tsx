@@ -54,6 +54,9 @@ import { formatDate } from '@/lib/utils'
  */
 
 const STATUS_TONES: Record<DepositStatus, 'success' | 'warn' | 'danger' | 'neutral'> = {
+  // An unverified customer claim. It is acted on in the queue above this one,
+  // so it appears here only under "All deposits", for the record.
+  pending_review: 'neutral',
   credited: 'success',
   confirming: 'warn',
   detected: 'warn',
@@ -63,6 +66,7 @@ const STATUS_TONES: Record<DepositStatus, 'success' | 'warn' | 'danger' | 'neutr
 
 const STATUS_FILTERS = [
   { value: 'pending', label: 'Awaiting action' },
+  { value: 'pending_review', label: 'Customer claims' },
   { value: 'all', label: 'All deposits' },
   { value: 'credited', label: 'Credited' },
   { value: 'rejected', label: 'Rejected' },
@@ -579,7 +583,8 @@ export function DepositReview() {
           <div>
             <CardTitle>Deposits</CardTitle>
             <p className="mt-1 text-xs text-muted">
-              Recording captures what arrived. Crediting changes a balance and is permanent.
+              Transfers you recorded yourself. Recording captures what arrived; crediting changes
+              a balance and is permanent.
             </p>
           </div>
           <div className="flex w-full flex-col gap-3 sm:ml-auto sm:w-auto sm:flex-row sm:items-center">

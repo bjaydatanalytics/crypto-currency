@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Menu, Settings, ShieldCheck, User, X } from 'lucide-react'
+import { NotificationBell } from '@/components/notifications/notification-bell'
 import { Dropdown, DropdownItem, DropdownSeparator } from '@/components/ui/dropdown'
 import { accountInitials, accountName, useAccount } from './account-provider'
 import { LogoutButton } from './logout-button'
@@ -38,6 +39,7 @@ export function DashboardHeader({ title }: { title: string }) {
           <h1 className="truncate text-base font-semibold text-ink sm:text-lg">{title}</h1>
 
           <div className="ml-auto flex items-center gap-1 sm:gap-2">
+            <NotificationBell />
             <Dropdown
               label="Account menu"
               trigger={

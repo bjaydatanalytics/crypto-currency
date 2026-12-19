@@ -3,6 +3,11 @@
  *
  *   npx tsx scripts/set-admin-password.mts --dry-run
  *   npx tsx scripts/set-admin-password.mts
+ *   npx tsx scripts/set-admin-password.mts --target prod --confirm
+ *
+ * `--target prod` writes to the live database, which has real customers on
+ * it, so it additionally requires `--confirm`. Without both flags this only
+ * ever touches development.
  *
  * Why this exists: `.env.admin.local` holds ADMIN_EMAIL and ADMIN_PASSWORD,
  * but **Next.js never loads a file with that name** — it reads `.env`,
@@ -27,6 +32,14 @@ import { config } from 'dotenv'
 config({ path: '.env.local' })
 
 const dryRun = process.argv.includes('--dry-run')
+const args = process.argv.slice(2)
+const target = args.includes('--target') ? args[args.indexOf('--target') + 1] : 'dev'
+const confirmed = args.includes('--confirm')
+
+if (target !== 'dev' && target !== 'prod') throw new Error('Pass --target dev or --target prod')
+if (target === 'prod' && !confirmed) {
+  throw new Error('Refusing to write to production without --confirm')
+}
 
 /* --- read the intended credentials --------------------------------- */
 
@@ -62,9 +75,12 @@ const ARGON_OPTIONS = { memoryCost: 19456, timeCost: 2, parallelism: 1 } as cons
 
 const { neon } = await import('@neondatabase/serverless')
 
-const databaseUrl = process.env.DATABASE_URL
-if (!databaseUrl) throw new Error('DATABASE_URL is not set — check .env.local')
+const databaseUrl =
+  target === 'prod' ? process.env.PROD_DATABASE_URL : process.env.DATABASE_URL
+if (!databaseUrl) throw new Error(`No connection string for --target ${target}`)
 const sql = neon(databaseUrl)
+
+console.log(`target: ${target}`)
 
 const [user] = await sql`
   select id, email, role, status, failed_login_count, password_hash

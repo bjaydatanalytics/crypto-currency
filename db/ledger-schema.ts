@@ -83,12 +83,23 @@ export const ledgerTxTypeEnum = pgEnum('ledger_tx_type', [
 ])
 
 export const depositStatusEnum = pgEnum('deposit_status', [
+  /**
+   * A customer says they have sent funds. Nobody has checked.
+   *
+   * Deliberately distinct from `detected`, which means the platform observed
+   * the transfer itself. Collapsing the two would lose the difference between
+   * what somebody claims and what was seen.
+   */
+  'pending_review',
   'detected',
   'confirming',
   'credited',
   'failed',
   'rejected',
 ])
+
+/** Who put the deposit row there. */
+export const depositSourceEnum = pgEnum('deposit_source', ['customer', 'operator'])
 
 export const withdrawalStatusEnum = pgEnum('withdrawal_status', [
   'requested',
@@ -392,6 +403,15 @@ export const deposits = pgTable(
     requiredConfirmations: integer('required_confirmations').notNull(),
 
     status: depositStatusEnum('status').notNull().default('detected'),
+    /**
+     * Whether the customer raised this or an operator recorded it.
+     *
+     * Defaults to `operator` so every existing row keeps its meaning: before
+     * this column existed, an admin was the only thing that could create one.
+     */
+    source: depositSourceEnum('source').notNull().default('operator'),
+    /** What the customer said when they submitted it, if anything. */
+    customerNote: text('customer_note'),
     /** Set once credited; links the balance change to its cause. */
     ledgerTransactionId: uuid('ledger_transaction_id').references(() => ledgerTransactions.id),
 

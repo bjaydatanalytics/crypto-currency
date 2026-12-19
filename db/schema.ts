@@ -664,6 +664,54 @@ export const auditLog = pgTable(
 )
 
 /* ------------------------------------------------------------------ */
+/* Notifications                                                       */
+/* ------------------------------------------------------------------ */
+
+/**
+ * In-app notifications.
+ *
+ * One row per recipient, not one row per event with a join table. An admin
+ * broadcast therefore writes a row for each operator — slightly more storage,
+ * but "read" is a property of a person seeing a thing, and modelling it any
+ * other way turns every unread count into a query nobody gets right.
+ *
+ * These complement email rather than replace it: email reaches somebody who
+ * is not signed in, and the bell reaches somebody who is. A deposit approval
+ * sends both.
+ *
+ * Deliberately not a source of truth for anything. A notification is a
+ * pointer to a record that lives elsewhere, so losing one costs a nudge, not
+ * data.
+ */
+export const notifications = pgTable(
+  'notifications',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+
+    /** Who sees it. Cascades: a deleted account keeps no notifications. */
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+
+    /** Machine-readable kind, e.g. `deposit_approved`. Drives the icon. */
+    kind: varchar('kind', { length: 48 }).notNull(),
+    title: varchar('title', { length: 160 }).notNull(),
+    body: text('body').notNull(),
+    /** Where clicking it should go. Null for notices with nowhere to look. */
+    href: varchar('href', { length: 200 }),
+
+    readAt: timestamp('read_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    // Serves both the list (newest first) and the unread count.
+    userIdx: index('notifications_user_idx').on(table.userId, table.createdAt),
+  }),
+)
+
+export type NotificationRow = typeof notifications.$inferSelect
+
+/* ------------------------------------------------------------------ */
 /* Site settings                                                       */
 /* ------------------------------------------------------------------ */
 

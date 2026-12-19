@@ -11,6 +11,8 @@ import {
   fetchMyDepositAddresses,
   type UserDepositAddress,
 } from '@/lib/api/deposit-addresses'
+import { submitDepositRequest } from '@/lib/api/deposit-requests'
+import { useToast } from '@/components/ui/toast'
 import { formatMoney } from '@/lib/utils'
 import { AddressQr, CopyField } from './deposit-address-panel'
 
@@ -26,11 +28,13 @@ import { AddressQr, CopyField } from './deposit-address-panel'
  * blank where an address should be, on the one screen where a missing value
  * costs someone their money. An account with no addresses yet is told so.
  *
- * Nothing is written on submit. There is no "intended deposit" table, and
- * inventing a row from a typed amount would put a pending deposit in the
- * customer's history for funds that may never arrive. A deposit becomes real
- * when it is seen on-chain and confirmed; until then the amount here is only
- * used to show them what to send.
+ * Submit shows the address; **Done raises a deposit request**. The two are
+ * deliberately separate presses: the first is "show me where to send it", the
+ * second is the customer stating they have sent it. Only the second writes a
+ * row, so an abandoned dialog leaves nothing pending behind it.
+ *
+ * That row credits nothing by itself. It sits in the operator's queue at
+ * `/admin/deposits` until somebody approves it.
  */
 
 /** A gateway is one asset on one network — what the customer picks to pay with. */
@@ -58,6 +62,7 @@ function gatewaysFrom(
 }
 
 export function DepositDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { toast } = useToast()
   const [addresses, setAddresses] = useState<UserDepositAddress[] | null>(null)
   const [symbols, setSymbols] = useState<Record<string, string>>({})
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -65,6 +70,9 @@ export function DepositDialog({ open, onClose }: { open: boolean; onClose: () =>
   const [gatewayKey, setGatewayKey] = useState('')
   const [amount, setAmount] = useState('')
   const [submitted, setSubmitted] = useState(false)
+  const [txHash, setTxHash] = useState('')
+  const [sending, setSending] = useState(false)
+  const [sendError, setSendError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     try {
@@ -85,6 +93,8 @@ export function DepositDialog({ open, onClose }: { open: boolean; onClose: () =>
     setGatewayKey('')
     setAmount('')
     setSubmitted(false)
+    setTxHash('')
+    setSendError(null)
     setAddresses(null)
     void load()
   }, [open, load])
@@ -95,9 +105,45 @@ export function DepositDialog({ open, onClose }: { open: boolean; onClose: () =>
   )
 
   const selected = gateways.find((g) => g.key === gatewayKey) ?? null
+
   const usd = Number(amount)
   const amountValid = Number.isFinite(usd) && usd > 0
   const ready = selected !== null && amountValid
+
+  /**
+   * Records the deposit as a request awaiting approval.
+   *
+   * Pressing Done is the customer saying they have sent the funds. It credits
+   * nothing on its own — the row lands in the operator's review queue, and the
+   * balance moves only when somebody approves it.
+   */
+  async function send() {
+    if (!selected || !ready) return
+    setSending(true)
+    setSendError(null)
+
+    try {
+      const result = await submitDepositRequest({
+        assetId: selected.address.assetId,
+        network: selected.address.network,
+        amount: amount.trim(),
+        txHash: txHash.trim() || undefined,
+      })
+      toast({
+        tone: 'success',
+        title: `Deposit submitted — reference #${result.reference}`,
+        description:
+          'An operator will review it shortly. You will be notified when it is approved.',
+      })
+      onClose()
+    } catch (cause) {
+      setSendError(
+        cause instanceof Error ? cause.message : 'Could not submit that deposit request.',
+      )
+    } finally {
+      setSending(false)
+    }
+  }
 
   return (
     <Modal
@@ -157,17 +203,37 @@ export function DepositDialog({ open, onClose }: { open: boolean; onClose: () =>
             </dl>
 
             <p className="text-[13px] leading-relaxed text-muted">
-              The amount above is what you told us you intend to send — it is not a record of a
-              payment. Your balance updates once the transfer is seen on the network and
-              confirmed, whatever amount actually arrives.
+              Send the amount above to that address, then press Done. Your request goes to an
+              operator for approval and your balance updates once they approve it.
             </p>
 
+            <Input
+              label="Transaction hash"
+              value={txHash}
+              onChange={(event) => setTxHash(event.target.value)}
+              placeholder="Optional"
+              spellCheck={false}
+              autoComplete="off"
+              hint="If your wallet gave you one, adding it helps us find your transfer faster."
+            />
+
+            {sendError && (
+              <p
+                role="alert"
+                className="rounded-lg border border-negative/30 bg-negative/[0.07] p-3.5 text-sm leading-relaxed text-negative"
+              >
+                {sendError}
+              </p>
+            )}
+
             <div className="flex justify-end gap-2.5 border-t border-line pt-4">
-              <Button variant="navy" onClick={() => setSubmitted(false)}>
+              <Button variant="navy" onClick={() => setSubmitted(false)} disabled={sending}>
                 <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                 Back
               </Button>
-              <Button onClick={onClose}>Done</Button>
+              <Button onClick={send} loading={sending}>
+                Done — I have sent it
+              </Button>
             </div>
           </>
         ) : (

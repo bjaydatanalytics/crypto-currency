@@ -206,6 +206,15 @@ export async function recordDepositArrival(
 export async function creditConfirmedDeposit(
   depositId: string,
   actor?: { id: string; context?: RequestContext },
+  /**
+   * `skipConfirmationCheck` credits without the transfer having been seen on
+   * chain. It exists for operator-approved customer claims, where the
+   * operator's decision stands in for observation — see
+   * `lib/server/deposit-requests.ts`. Nothing else should pass it: for a
+   * deposit the platform detected itself, crediting before confirmations is
+   * how a chain reorganisation leaves a spent balance with nothing behind it.
+   */
+  options: { skipConfirmationCheck?: boolean } = {},
 ): Promise<boolean> {
   const [deposit] = await db
     .select()
@@ -223,7 +232,7 @@ export async function creditConfirmedDeposit(
       'already_rejected',
     )
   }
-  if (deposit.confirmations < deposit.requiredConfirmations) {
+  if (!options.skipConfirmationCheck && deposit.confirmations < deposit.requiredConfirmations) {
     throw new DepositError(
       `Not enough confirmations: ${deposit.confirmations} of ${deposit.requiredConfirmations} ` +
         'required. Crediting now risks a reorganisation reversing the transfer after the ' +
@@ -299,6 +308,8 @@ export async function creditConfirmedDeposit(
         amount: deposit.amount,
         txHash: deposit.txHash,
         ledgerTransactionId: transactionId,
+        // False means nobody checked the funds arrived before crediting.
+        verified: !options.skipConfirmationCheck,
       },
       context: actor.context,
     })

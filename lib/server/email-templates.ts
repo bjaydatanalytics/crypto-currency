@@ -241,6 +241,33 @@ export function transactionEmail(options: {
  * a message about your account containing a button to click is the shape of
  * every phishing attempt, and training people to click one is a disservice.
  */
+/**
+ * The email twin of an in-app notification.
+ *
+ * Carries the same title and body as the bell entry rather than rewording it,
+ * so somebody who reads both does not have to work out whether they are
+ * looking at one event or two.
+ */
+export function noticeEmail(options: {
+  brand: Brand
+  title: string
+  body: string
+  cta?: { label: string; url: string }
+}): RenderedEmail {
+  const { brand, title, body, cta } = options
+
+  return {
+    subject: title,
+    html: layout({
+      brand,
+      heading: title,
+      body: `<p style="margin:0;">${escapeHtml(body)}</p>`,
+      cta,
+    }),
+    text: [title, '', body, ...(cta ? ['', cta.url] : [])].join('\n'),
+  }
+}
+
 export function supportReplyEmail(brand: Brand, subject: string, occurredAt: Date): RenderedEmail {
   const when = occurredAt.toUTCString()
   return {

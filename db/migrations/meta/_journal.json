@@ -64,6 +64,13 @@
       "when": 1797172424628,
       "tag": "0008_thin_maestro",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797674048862,
+      "tag": "0009_typical_sasquatch",
+      "breakpoints": true
     }
   ]
 }

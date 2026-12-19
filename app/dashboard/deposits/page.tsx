@@ -2,6 +2,7 @@ import { Info } from 'lucide-react'
 import { DashboardHeader } from '@/components/dashboard/dashboard-header'
 import { DepositAddressPanel } from '@/components/dashboard/deposit-address-panel'
 import { DepositButton } from '@/components/dashboard/deposit-button'
+import { PendingDeposits } from '@/components/dashboard/pending-deposits'
 import { TransactionHistory } from '@/components/dashboard/transaction-history'
 import { Card, CardBody } from '@/components/ui/card'
 
@@ -21,6 +22,8 @@ export default function DepositsPage() {
           </div>
           <DepositButton />
         </div>
+
+        <PendingDeposits />
 
         <DepositAddressPanel />
 

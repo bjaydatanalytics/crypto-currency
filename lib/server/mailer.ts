@@ -3,6 +3,7 @@ import nodemailer, { type Transporter } from 'nodemailer'
 import { env } from './env'
 import { getBrand } from './site-settings'
 import {
+  noticeEmail,
   passwordResetEmail,
   securityAlertEmail,
   supportReplyEmail,
@@ -226,6 +227,44 @@ export async function sendSupportReply(to: string, subject: string): Promise<Mai
     return await send(to, supportReplyEmail(await getBrand(), subject, new Date()))
   } catch (error) {
     console.error('[mail] support reply notice failed', error)
+    return { sent: false, reason: 'notice_failed' }
+  }
+}
+
+/**
+ * Emails a notification.
+ *
+ * Paired with the in-app bell, not an alternative to it: the bell reaches
+ * somebody who is signed in, this reaches somebody who is not. Ungated by the
+ * transaction-email preference, because these are decisions about a specific
+ * request the recipient themselves raised — or, for an operator, work waiting
+ * on them — rather than activity digests.
+ *
+ * Never throws. The notification is already written; a mail failure must not
+ * undo the action that produced it.
+ */
+export async function sendNoticeEmail(options: {
+  to: string
+  title: string
+  body: string
+  /** Path within the app, e.g. "/admin/deposits". Rendered as a button. */
+  href?: string | null
+  ctaLabel?: string
+}): Promise<MailResult> {
+  try {
+    return await send(
+      options.to,
+      noticeEmail({
+        brand: await getBrand(),
+        title: options.title,
+        body: options.body,
+        cta: options.href
+          ? { label: options.ctaLabel ?? 'Open', url: `${env.APP_URL}${options.href}` }
+          : undefined,
+      }),
+    )
+  } catch (error) {
+    console.error('[mail] notice failed', error)
     return { sent: false, reason: 'notice_failed' }
   }
 }
