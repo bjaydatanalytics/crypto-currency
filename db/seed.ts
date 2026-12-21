@@ -49,6 +49,13 @@ async function main() {
    * `tradable` stays false: nothing is tradable until a venue is connected.
    */
   const assetRows = [
+    /*
+     * The cash asset. `providerId` is null because a dollar is the unit prices
+     * are quoted in — there is nothing upstream to fetch, and a price row for
+     * it could only ever be wrong. Code that needs its price pins
+     * CASH_PRICE_USD instead. See lib/cash.ts.
+     */
+    { id: 'usd', symbol: 'USD', name: 'US Dollar', color: '#2E7D32', decimals: 2, network: null, providerId: null, displayOrder: 0 },
     { id: 'btc', symbol: 'BTC', name: 'Bitcoin', color: '#F7931A', decimals: 8, network: 'Bitcoin', providerId: 'bitcoin', displayOrder: 1 },
     { id: 'eth', symbol: 'ETH', name: 'Ethereum', color: '#8A92B2', decimals: 18, network: 'Ethereum', providerId: 'ethereum', displayOrder: 2 },
     { id: 'sol', symbol: 'SOL', name: 'Solana', color: '#14F195', decimals: 9, network: 'Solana', providerId: 'solana', displayOrder: 3 },

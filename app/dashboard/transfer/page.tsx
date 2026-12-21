@@ -10,6 +10,7 @@ import { Select } from '@/components/ui/select'
 import { useToast } from '@/components/ui/toast'
 import { listQuotes } from '@/lib/api/markets'
 import { lookupRecipient, sendBalance, type RecipientPreview } from '@/lib/api/transfers'
+import { CASH_ASSET_ID } from '@/lib/cash'
 import { listBalances } from '@/lib/api/wallet'
 import { formatMoney } from '@/lib/utils'
 
@@ -26,18 +27,13 @@ import { formatMoney } from '@/lib/utils'
  * would be a transaction from an account to itself.
  */
 
-interface WalletOption {
-  assetId: string
-  symbol: string
-  available: number
-  price: number | null
-}
 
 export default function TransferBalancePage() {
   const { toast } = useToast()
 
-  const [wallets, setWallets] = useState<WalletOption[] | null>(null)
-  const [assetId, setAssetId] = useState('')
+  /** Available dollars. Null while loading, or if the balance could not be read. */
+  const [available, setAvailable] = useState<number | null>(null)
+  const [loaded, setLoaded] = useState(false)
   const [email, setEmail] = useState('')
   const [usd, setUsd] = useState('')
 
@@ -49,20 +45,13 @@ export default function TransferBalancePage() {
 
   const load = useCallback(async () => {
     try {
-      const [balances, quotes] = await Promise.all([listBalances(), listQuotes()])
-      const priceByAsset = new Map(quotes.data.map((q) => [q.assetId, q.price]))
-      setWallets(
-        balances.data
-          .filter((w) => w.available > 0)
-          .map((w) => ({
-            assetId: w.assetId,
-            symbol: w.symbol,
-            available: w.available,
-            price: priceByAsset.get(w.assetId) ?? null,
-          })),
-      )
+      const balances = await listBalances()
+      const cash = balances.data.find((w) => w.assetId === CASH_ASSET_ID)
+      setAvailable(cash ? cash.available : 0)
     } catch {
-      setWallets([])
+      setAvailable(null)
+    } finally {
+      setLoaded(true)
     }
   }, [])
 
@@ -70,20 +59,12 @@ export default function TransferBalancePage() {
     void load()
   }, [load])
 
-  useEffect(() => {
-    if (wallets && wallets.length > 0 && assetId === '') setAssetId(wallets[0].assetId)
-  }, [wallets, assetId])
-
-  const wallet = useMemo(
-    () => wallets?.find((w) => w.assetId === assetId) ?? null,
-    [wallets, assetId],
-  )
-
   const usdAmount = Number(usd)
-  const valid = Number.isFinite(usdAmount) && usdAmount > 0
-  const assetAmount = valid && wallet?.price ? usdAmount / wallet.price : null
-  const availableUsd = wallet?.price != null ? wallet.available * wallet.price : null
-  const overBalance = assetAmount !== null && wallet !== null && assetAmount > wallet.available
+  /* Cents only — the recipient's balance is a dollar figure too. */
+  const centsValid = usd.trim() === '' || /^\d+(\.\d{1,2})?$/.test(usd.trim())
+  const valid = Number.isFinite(usdAmount) && usdAmount > 0 && centsValid
+  const funded = available !== null && available > 0
+  const overBalance = valid && available !== null && usdAmount > available
 
   /** The recipient must be re-confirmed if the address changes. */
   useEffect(() => {
@@ -106,26 +87,27 @@ export default function TransferBalancePage() {
   }
 
   function amountError(): string | undefined {
-    if (!valid || !wallet) return undefined
-    if (wallet.price == null) return `No price is available for ${wallet.symbol} right now.`
+    if (usd.trim() !== '' && !centsValid) {
+      return 'Dollars and cents only — at most two decimal places.'
+    }
+    if (!valid) return undefined
     if (overBalance) return 'More than your available balance.'
     return undefined
   }
 
-  const ready =
-    recipient !== null && wallet !== null && assetAmount !== null && !overBalance && !busy
+  const ready = recipient !== null && valid && !overBalance && !busy
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
-    if (!ready || !wallet || assetAmount === null || !recipient) return
+    if (!ready || !recipient) return
 
     setBusy(true)
     setError(null)
     try {
       const result = await sendBalance({
         recipientEmail: email.trim(),
-        assetId: wallet.assetId,
-        amount: assetAmount.toFixed(18).replace(/0+$/, '').replace(/\.$/, ''),
+        assetId: CASH_ASSET_ID,
+        amount: usd.trim(),
         idempotencyKey: key,
       })
       toast({ tone: 'success', title: 'Transfer sent', description: result.message })
@@ -157,9 +139,9 @@ export default function TransferBalancePage() {
         <div className="max-w-2xl">
           <Card>
             <CardBody>
-              {wallets === null ? (
-                <p className="text-sm text-muted">Loading your balances…</p>
-              ) : wallets.length === 0 ? (
+              {!loaded ? (
+                <p className="text-sm text-muted">Loading your balance…</p>
+              ) : !funded ? (
                 <p className="rounded-xl border border-warn/30 bg-warn/[0.06] p-4 text-sm leading-relaxed text-ink/80">
                   You have no spendable balance to send. Anything locked in a plan or a pending
                   withdrawal cannot be transferred.
@@ -176,20 +158,6 @@ export default function TransferBalancePage() {
                       goes to the wrong account, only they can send it back.
                     </p>
                   </div>
-
-                  <Select
-                    label="From wallet"
-                    required
-                    value={assetId}
-                    onChange={(event) => setAssetId(event.target.value)}
-                    options={wallets.map((w) => ({
-                      value: w.assetId,
-                      label:
-                        w.price == null
-                          ? `${w.symbol} — ${w.available} (no price)`
-                          : `${w.symbol} — $${formatMoney(w.available * w.price)} available`,
-                    }))}
-                  />
 
                   <div className="flex flex-wrap items-end gap-2.5">
                     <div className="min-w-[220px] flex-1">
@@ -231,19 +199,15 @@ export default function TransferBalancePage() {
                     suffix="USD"
                     error={amountError()}
                     hint={
-                      availableUsd !== null
-                        ? `$${formatMoney(availableUsd)} available in ${wallet?.symbol}`
-                        : undefined
+                      available !== null ? `$${formatMoney(available)} available` : undefined
                     }
                   />
 
-                  {assetAmount !== null && !overBalance && recipient && (
+                  {valid && !overBalance && recipient && (
                     <dl className="divide-y divide-line rounded-xl border border-line bg-elevate/[0.02] text-sm">
                       <div className="flex items-baseline justify-between gap-3 p-3">
                         <dt className="text-muted">They receive</dt>
-                        <dd className="num text-ink">
-                          {assetAmount.toFixed(8).replace(/\.?0+$/, '')} {wallet?.symbol}
-                        </dd>
+                        <dd className="num text-ink">${formatMoney(usdAmount)}</dd>
                       </div>
                       <div className="flex items-baseline justify-between gap-3 p-3">
                         <dt className="text-muted">Recipient</dt>

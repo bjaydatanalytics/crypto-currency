@@ -3,6 +3,7 @@ import { and, desc, eq, sql } from 'drizzle-orm'
 import { db } from '@/db'
 import { deposits } from '@/db/ledger-schema'
 import { assets, users } from '@/db/schema'
+import { CASH_ASSET_ID, CASH_SYMBOL } from '@/lib/cash'
 import { AuditAction, recordAudit } from './audit'
 import { defaultConfirmationsFor } from './confirmations'
 import { getUserDepositAddress } from './deposit-addresses'
@@ -28,6 +29,18 @@ import type { RequestContext } from './session'
  *
  * To restore verification later, require `txHash` on approval and check it
  * against the chain or the custodian before calling `approveDepositRequest`.
+ *
+ * ### Dollars in, crypto underneath
+ *
+ * The amount is **dollars**, and that is what gets credited — no conversion,
+ * no rate, no rounding. `gatewayAssetId` and `network` say where the money was
+ * physically sent (a USDT address on Tron, say), which stays recorded on the
+ * row so an operator can go and look for it; but the balance is cash.
+ *
+ * Both facts are true at once and both are kept. Previously only the second
+ * was: a customer typing 5000 into a field labelled "Amount — USD" had 5000
+ * *BTC* posted to their account, which the dashboard then multiplied by the
+ * Bitcoin price.
  */
 
 export class DepositRequestError extends Error {
@@ -52,8 +65,12 @@ export class DepositRequestError extends Error {
 
 export interface CreateDepositRequestInput {
   userId: string
-  assetId: string
-  /** Decimal string in asset units — never a float. */
+  /**
+   * The asset whose address the customer paid to — the *destination*, not the
+   * denomination. Used to find their assigned address; never credited.
+   */
+  gatewayAssetId: string
+  /** Dollars, as a decimal string. Never a float. */
   amount: string
   network?: string
   /** Optional: many customers can paste one, and it helps the operator look. */
@@ -67,18 +84,26 @@ export async function createDepositRequest(input: CreateDepositRequestInput) {
     throw new DepositRequestError('Enter an amount greater than zero.', 'invalid_amount')
   }
 
-  const [asset] = await db.select().from(assets).where(eq(assets.id, input.assetId)).limit(1)
-  if (!asset) throw new DepositRequestError('Unknown asset.', 'unknown_asset')
+  const [gateway] = await db
+    .select()
+    .from(assets)
+    .where(eq(assets.id, input.gatewayAssetId))
+    .limit(1)
+  if (!gateway) throw new DepositRequestError('Unknown gateway.', 'unknown_asset')
 
   /*
    * Pinned to the address actually issued to this customer. A request against
    * a gateway they were never given has no destination the money could have
    * gone to, and would be unattributable on review.
    */
-  const assigned = await getUserDepositAddress(input.userId, input.assetId, input.network)
+  const assigned = await getUserDepositAddress(
+    input.userId,
+    input.gatewayAssetId,
+    input.network,
+  )
   if (!assigned) {
     throw new DepositRequestError(
-      `No ${asset.symbol} deposit address is assigned to your account, so there is nowhere ` +
+      `No ${gateway.symbol} deposit address is assigned to your account, so there is nowhere ` +
         'this could have been sent. Contact support.',
       'no_address',
     )
@@ -88,13 +113,21 @@ export async function createDepositRequest(input: CreateDepositRequestInput) {
     .insert(deposits)
     .values({
       userId: input.userId,
-      assetId: input.assetId,
+      /*
+       * Dollars. The gateway the customer paid through is recorded in
+       * `network` and `address` below, where it belongs — it is a destination,
+       * not a currency the customer's balance is held in.
+       */
+      assetId: CASH_ASSET_ID,
       amount: input.amount,
       network: assigned.network,
       address: assigned.address,
       txHash: input.txHash?.trim() || null,
       confirmations: 0,
-      requiredConfirmations: defaultConfirmationsFor(input.assetId, assigned.network),
+      requiredConfirmations: defaultConfirmationsFor(
+        input.gatewayAssetId,
+        assigned.network,
+      ),
       status: 'pending_review',
       source: 'customer',
       customerNote: input.note?.trim() || null,
@@ -110,8 +143,10 @@ export async function createDepositRequest(input: CreateDepositRequestInput) {
     targetId: row.id,
     metadata: {
       source: 'customer',
-      assetId: input.assetId,
+      assetId: CASH_ASSET_ID,
       amount: input.amount,
+      /** Where it was sent, as opposed to what was credited. */
+      gateway: `${input.gatewayAssetId}:${assigned.network}`,
       unverified: true,
     },
     context: input.context,
@@ -130,7 +165,7 @@ export async function createDepositRequest(input: CreateDepositRequestInput) {
     kind: 'deposit_submitted',
     title: 'Deposit request submitted',
     body:
-      `Your request to deposit ${input.amount} ${asset.symbol} is awaiting review. ` +
+      `Your request to deposit $${input.amount} is awaiting review. ` +
       `Reference #${reference}.`,
     href: '/dashboard/deposits',
     email: true,
@@ -142,13 +177,13 @@ export async function createDepositRequest(input: CreateDepositRequestInput) {
     title: 'Deposit awaiting approval',
     body:
       `${customer ? `${customer.firstName} ${customer.lastName}` : 'A customer'} submitted ` +
-      `${input.amount} ${asset.symbol}. Reference #${reference}.`,
+      `$${input.amount} via ${gateway.symbol}. Reference #${reference}.`,
     href: '/admin/deposits',
     email: true,
     ctaLabel: 'Review it',
   })
 
-  return { ...row, reference, assetSymbol: asset.symbol }
+  return { ...row, reference, assetSymbol: CASH_SYMBOL }
 }
 
 /* ------------------------------------------------------------------ */
@@ -278,9 +313,7 @@ export async function approveDepositRequest(
     userId: deposit.userId,
     kind: 'deposit_approved',
     title: 'Deposit approved',
-    body:
-      `${deposit.amount} ${asset?.symbol ?? deposit.assetId.toUpperCase()} has been credited ` +
-      'to your balance.',
+    body: `$${deposit.amount} has been credited to your balance.`,
     href: '/dashboard/transactions',
     /*
      * No email here: `creditConfirmedDeposit` has already sent the deposit
@@ -321,8 +354,7 @@ export async function rejectDepositRequest(
     kind: 'deposit_rejected',
     title: 'Deposit request rejected',
     body:
-      `Your request to deposit ${deposit.amount} ` +
-      `${asset?.symbol ?? deposit.assetId.toUpperCase()} was not approved. Reason: ${reason}`,
+      `Your request to deposit $${deposit.amount} was not approved. Reason: ${reason}`,
     href: '/dashboard/deposits',
     email: true,
     ctaLabel: 'View your deposits',

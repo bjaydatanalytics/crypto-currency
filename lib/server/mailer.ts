@@ -3,6 +3,7 @@ import nodemailer, { type Transporter } from 'nodemailer'
 import { env } from './env'
 import { getBrand } from './site-settings'
 import {
+  investmentReturnEmail,
   noticeEmail,
   passwordResetEmail,
   securityAlertEmail,
@@ -191,11 +192,18 @@ export async function sendTransactionNotice(options: {
   txHash?: string | null
 }): Promise<MailResult | { ok: false; skipped: true }> {
   try {
-    const { wantsTransactionEmails } = await import('./preferences')
-    if (!(await wantsTransactionEmails(options.userId))) {
-      return { ok: false, skipped: true }
-    }
-
+    /*
+     * Deliberately not gated on the transaction-email preference.
+     *
+     * A deposit being credited and a withdrawal being paid are confirmations
+     * of a specific thing the customer asked for and is waiting on, not
+     * activity updates they may or may not want. Someone who turned off
+     * marketing-adjacent notifications still needs to be told their money
+     * arrived — and if it arrived and they were never told, the first they
+     * hear of it is when a figure on screen does not match their own records.
+     *
+     * Security alerts were never gated either, for the same reason.
+     */
     return await send(
       options.to,
       transactionEmail({
@@ -265,6 +273,39 @@ export async function sendNoticeEmail(options: {
     )
   } catch (error) {
     console.error('[mail] notice failed', error)
+    return { sent: false, reason: 'notice_failed' }
+  }
+}
+
+/**
+ * Tells a customer their investment matured and what was paid.
+ *
+ * Ungated, like the deposit and withdrawal notices: a contract ending is the
+ * event the customer has been waiting the whole term for. Never throws — the
+ * payout has already posted to the ledger, and a mail failure must not roll
+ * back money that is genuinely in their balance.
+ */
+export async function sendInvestmentReturnNotice(options: {
+  to: string
+  planName: string
+  principal: string
+  interest: string
+  total: string
+}): Promise<MailResult> {
+  try {
+    return await send(
+      options.to,
+      investmentReturnEmail({
+        brand: await getBrand(),
+        planName: options.planName,
+        principal: options.principal,
+        interest: options.interest,
+        total: options.total,
+        occurredAt: new Date(),
+      }),
+    )
+  } catch (error) {
+    console.error('[mail] investment return notice failed', error)
     return { sent: false, reason: 'notice_failed' }
   }
 }

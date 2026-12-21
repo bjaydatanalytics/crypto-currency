@@ -1,19 +1,36 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { ArrowDownToLine, ArrowUpFromLine, Wallet as WalletIcon } from 'lucide-react'
+import {
+  ArrowDownToLine,
+  ArrowLeftRight,
+  ArrowUpFromLine,
+  Wallet as WalletIcon,
+} from 'lucide-react'
 import { DashboardHeader } from '@/components/dashboard/dashboard-header'
 import { useDepositDialog } from '@/components/dashboard/deposit-dialog-provider'
 import { StatCard } from '@/components/dashboard/stat-card'
-import { AssetIcon } from '@/components/ui/asset-icon'
 import { Button, ButtonLink } from '@/components/ui/button'
 import { Card, CardBody } from '@/components/ui/card'
 import { SkeletonCard } from '@/components/ui/skeleton'
+import { CASH_ASSET_ID } from '@/lib/cash'
 import { listBalances } from '@/lib/api/wallet'
-import { getAsset } from '@/lib/mock-data'
 import type { WalletBalance } from '@/lib/types'
-import { formatAmount, formatCurrency } from '@/lib/utils'
+import { formatCurrency } from '@/lib/utils'
 
+/**
+ * The customer's balance.
+ *
+ * One figure, in dollars. This used to render a card per crypto asset, each
+ * showing a unit amount above a USD value derived from a live quote — which
+ * meant the headline number moved with the market and the same balance read
+ * differently from one refresh to the next. Customers hold cash here; the
+ * crypto side is a payment rail, not a holding.
+ *
+ * Available and locked are shown apart because the difference is the one that
+ * catches people out: funds committed to a contract or an in-flight withdrawal
+ * are theirs, but cannot be spent again until they come back.
+ */
 export default function WalletPage() {
   const [wallets, setWallets] = useState<WalletBalance[] | null>(null)
   const { openDeposit } = useDepositDialog()
@@ -26,112 +43,81 @@ export default function WalletPage() {
     }
   }, [])
 
-  const totalValue = wallets?.reduce((sum, w) => sum + w.usdValue, 0) ?? 0
-  const lockedValue =
-    wallets?.reduce((sum, w) => sum + (w.locked / (w.available + w.locked || 1)) * w.usdValue, 0) ??
-    0
+  const cash = wallets?.find((wallet) => wallet.assetId === CASH_ASSET_ID) ?? null
+  const available = cash?.available ?? 0
+  const locked = cash?.locked ?? 0
+  const total = available + locked
 
   return (
     <>
       <DashboardHeader title="Wallet" />
 
       <div className="space-y-6 p-4 sm:p-6">
-        
-
         <div className="grid gap-4 sm:grid-cols-3">
           <StatCard
             label="Total balance"
-            value={formatCurrency(totalValue)}
+            value={formatCurrency(total)}
             icon={<WalletIcon className="h-4 w-4" aria-hidden="true" />}
           />
           <StatCard
             label="Available"
-            value={formatCurrency(totalValue - lockedValue)}
+            value={formatCurrency(available)}
             icon={<ArrowDownToLine className="h-4 w-4" aria-hidden="true" />}
+            info="Free to invest, withdraw or transfer right now."
           />
           <StatCard
             label="Locked"
-            value={formatCurrency(lockedValue)}
+            value={formatCurrency(locked)}
             icon={<ArrowUpFromLine className="h-4 w-4" aria-hidden="true" />}
-            info="Balance reserved against open orders or pending requests."
+            info="Committed to an open contract or a withdrawal awaiting approval. Still yours, but not spendable until it is released."
           />
         </div>
 
         {!wallets ? (
-          <div className="grid gap-4 md:grid-cols-2">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <SkeletonCard key={i} />
-            ))}
-          </div>
+          <SkeletonCard />
         ) : (
-          <ul className="grid gap-4 md:grid-cols-2">
-            {wallets.map((wallet) => (
-              <li key={wallet.assetId}>
-                <Card className="h-full">
-                  <CardBody>
-                    <div className="flex items-center gap-3">
-                      <AssetIcon
-                        symbol={wallet.symbol}
-                        color={getAsset(wallet.assetId)?.color ?? '#8C9188'}
-                        size="lg"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-base font-semibold text-ink">
-                          {wallet.name}
-                        </p>
-                        <p className="truncate text-xs text-muted">{wallet.network}</p>
-                      </div>
-                    </div>
+          <Card>
+            <CardBody>
+              <p className="text-xs uppercase tracking-wider text-muted">Account balance</p>
+              <p className="num mt-2 text-4xl font-semibold tracking-tight text-ink">
+                {formatCurrency(total)}
+              </p>
+              <p className="mt-2 text-sm leading-relaxed text-muted">
+                Held in US dollars. Deposits are credited at the amount you send — nothing is
+                converted, so this figure does not move with the market.
+              </p>
 
-                    <div className="mt-5">
-                      <p className="num text-2xl font-semibold tracking-tight text-ink">
-                        {formatAmount(wallet.available + wallet.locked)}{' '}
-                        <span className="text-base text-muted">{wallet.symbol}</span>
-                      </p>
-                      <p className="num mt-1 text-sm text-muted">
-                        {formatCurrency(wallet.usdValue)}
-                      </p>
-                    </div>
+              <dl className="mt-5 grid grid-cols-2 gap-3 border-t border-line pt-4 text-sm">
+                <div>
+                  <dt className="text-muted">Available</dt>
+                  <dd className="num mt-0.5 font-medium text-ink">
+                    {formatCurrency(available)}
+                  </dd>
+                </div>
+                <div className="text-right">
+                  <dt className="text-muted">Locked</dt>
+                  <dd className="num mt-0.5 font-medium text-ink">{formatCurrency(locked)}</dd>
+                </div>
+              </dl>
 
-                    <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-4 text-xs">
-                      <div>
-                        <dt className="text-muted">Available</dt>
-                        <dd className="num mt-0.5 text-ink/90">
-                          {formatAmount(wallet.available)}
-                        </dd>
-                      </div>
-                      <div className="text-right">
-                        <dt className="text-muted">Locked</dt>
-                        <dd className="num mt-0.5 text-ink/90">{formatAmount(wallet.locked)}</dd>
-                      </div>
-                    </dl>
-
-                    {/*
-                      These route to the real flows. They previously opened a
-                      modal that posted to /wallet/deposits and
-                      /wallet/transfers — neither of which exists — and called
-                      the withdrawal endpoint with the wrong arguments. There
-                      is no Transfer button because balance transfers are not
-                      built.
-                    */}
-                    <div className="mt-5 grid grid-cols-2 gap-2">
-                      <Button size="sm" variant="secondary" onClick={openDeposit}>
-                        <ArrowDownToLine className="h-3.5 w-3.5" aria-hidden="true" />
-                        Deposit
-                      </Button>
-                      <ButtonLink href="/dashboard/withdrawals" size="sm" variant="secondary">
-                        <ArrowUpFromLine className="h-3.5 w-3.5" aria-hidden="true" />
-                        Withdraw
-                      </ButtonLink>
-                    </div>
-                  </CardBody>
-                </Card>
-              </li>
-            ))}
-          </ul>
+              <div className="mt-5 grid gap-2 sm:grid-cols-3">
+                <Button size="sm" variant="secondary" onClick={openDeposit}>
+                  <ArrowDownToLine className="h-3.5 w-3.5" aria-hidden="true" />
+                  Deposit
+                </Button>
+                <ButtonLink href="/dashboard/withdrawals" size="sm" variant="secondary">
+                  <ArrowUpFromLine className="h-3.5 w-3.5" aria-hidden="true" />
+                  Withdraw
+                </ButtonLink>
+                <ButtonLink href="/dashboard/transfer" size="sm" variant="secondary">
+                  <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  Transfer
+                </ButtonLink>
+              </div>
+            </CardBody>
+          </Card>
         )}
       </div>
-
     </>
   )
 }

@@ -191,13 +191,23 @@ export function transactionEmail(options: {
   const { brand, kind, amount, asset, network, txHash, occurredAt } = options
   const credited = kind === 'deposit'
   const heading = credited ? 'Deposit credited' : 'Withdrawal sent'
+
+  /*
+   * "$250.00", not "250.00 USD". Balances are held in dollars, and a customer
+   * reading a confirmation should see the figure written the way money is
+   * written. Crypto amounts keep the trailing symbol, where it is the only
+   * thing identifying which coin moved.
+   */
+  const money = asset.toUpperCase() === 'USD' ? `$${amount}` : `${amount} ${asset}`
+
   const line = credited
-    ? `${amount} ${asset} has been credited to your account.`
-    : `${amount} ${asset} has been sent from your account.`
+    ? `${money} has been credited to your account.`
+    : `${money} has been sent from your account.`
   const when = occurredAt.toUTCString()
 
   const details: Array<[string, string]> = [['Recorded at', when]]
-  if (network) details.push(['Network', network])
+  // The rail, named from the customer's side of the movement.
+  if (network) details.push([credited ? 'Received on' : 'Paid out on', network])
   if (txHash) details.push(['Transaction', txHash])
 
   return {
@@ -223,6 +233,70 @@ export function transactionEmail(options: {
       ...details.map(([label, value]) => `${label}: ${value}`),
       '',
       'If you do not recognise this, contact support immediately.',
+      '',
+      securityFooter(brand),
+    ].join('\n'),
+  }
+}
+
+/**
+ * An investment reached maturity and paid out.
+ *
+ * Its own template rather than a reshaped deposit notice. Maturity previously
+ * went out as a "Deposit credited" email with the plan name stuffed into the
+ * network field, which told the customer their money had arrived without
+ * saying what it was or that a contract had ended — the two facts they are
+ * actually waiting on.
+ *
+ * Principal and interest are shown apart. A single combined figure reads as a
+ * bigger return than was earned, and the customer cannot check it against the
+ * terms they agreed to.
+ */
+export function investmentReturnEmail(options: {
+  brand: Brand
+  planName: string
+  principal: string
+  interest: string
+  total: string
+  occurredAt: Date
+}): RenderedEmail {
+  const { brand, planName, principal, interest, total, occurredAt } = options
+  const heading = 'Your investment has matured'
+
+  const details: Array<[string, string]> = [
+    ['Plan', planName],
+    ['Principal returned', `$${principal}`],
+    ['Interest earned', `$${interest}`],
+    ['Total credited', `$${total}`],
+    ['Matured at', occurredAt.toUTCString()],
+  ]
+
+  return {
+    subject: `${planName} matured — $${total} credited`,
+    html: layout({
+      brand,
+      heading,
+      body:
+        `<p style="margin:0 0 12px;"><strong style="color:${COLORS.ink};">` +
+        `Your ${escapeHtml(planName)} contract has reached the end of its term. ` +
+        `$${escapeHtml(total)} has been credited to your balance.</strong></p>` +
+        details
+          .map(
+            ([label, value]) =>
+              `<p style="margin:0 0 6px;color:${COLORS.muted};">${escapeHtml(label)}: <span style="color:${COLORS.ink};">${escapeHtml(value)}</span></p>`,
+          )
+          .join(''),
+      footnote:
+        'The principal and the interest are both available to withdraw or to reinvest. ' +
+        'Sign in to your dashboard to see the full record.',
+    }),
+    text: [
+      heading,
+      '',
+      `Your ${planName} contract has reached the end of its term.`,
+      `$${total} has been credited to your balance.`,
+      '',
+      ...details.map(([label, value]) => `${label}: ${value}`),
       '',
       securityFooter(brand),
     ].join('\n'),

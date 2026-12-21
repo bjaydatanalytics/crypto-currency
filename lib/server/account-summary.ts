@@ -27,6 +27,7 @@ import {
 import type { AccountSummary, MoneyTotal } from '@/lib/account-summary-types'
 import { getUserBalances } from '@/lib/server/ledger'
 import { getMarketQuotes } from '@/lib/server/market-service'
+import { priceMapFrom } from '@/lib/server/pricing'
 
 export type { AccountSummary, MoneyTotal } from '@/lib/account-summary-types'
 
@@ -141,7 +142,7 @@ export async function getAccountSummary(userId: string): Promise<AccountSummary>
       .groupBy(investments.assetId, investments.status),
   ])
 
-  const priceByAsset = new Map(market.quotes.map((quote) => [quote.assetId, quote.price]))
+  const priceByAsset = priceMapFrom(market.quotes)
 
   /* --- wallets ----------------------------------------------------- */
 
@@ -264,7 +265,7 @@ export async function getRoiSeries(
     getMarketQuotes(),
   ])
 
-  const priceByAsset = new Map(market.quotes.map((quote) => [quote.assetId, quote.price]))
+  const priceByAsset = priceMapFrom(market.quotes)
 
   const usdByDay = new Map<string, number>()
   for (const row of rows) {

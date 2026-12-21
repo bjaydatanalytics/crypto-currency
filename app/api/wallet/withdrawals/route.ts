@@ -22,7 +22,12 @@ const withdrawalSchema = z.object({
   amount: z
     .string()
     .trim()
-    .regex(/^\d+(\.\d{1,18})?$/, 'Enter a valid amount.')
+    /*
+     * Two decimal places: balances are dollars, and a payout cannot settle a
+     * fraction of a cent. Previously 18, which let a request be made that
+     * could never be paid out exactly.
+     */
+    .regex(/^\d+(\.\d{1,2})?$/, 'Enter a dollar amount, to at most two decimal places.')
     .refine((value) => Number(value) > 0, 'Amount must be greater than zero.'),
   addressId: z.string().uuid(),
   /** Supplied by the client so a double-submit cannot pay out twice. */

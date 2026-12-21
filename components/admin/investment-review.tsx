@@ -33,6 +33,7 @@ import {
   type InvestmentState,
   type TreasuryPosition,
 } from '@/lib/api/investments'
+import { CASH_ASSET_ID } from '@/lib/cash'
 import { formatDate } from '@/lib/utils'
 
 /**
@@ -80,7 +81,7 @@ function FundDialog({
   onDone: () => void
 }) {
   const { toast } = useToast()
-  const [assetId, setAssetId] = useState('usdt')
+  const [assetId, setAssetId] = useState(CASH_ASSET_ID)
   const [amount, setAmount] = useState('')
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
@@ -130,13 +131,20 @@ function FundDialog({
           label="Asset"
           value={assetId}
           onChange={(event) => setAssetId(event.target.value)}
+          /*
+           * Dollars, because contracts are dollar-denominated and the treasury
+           * is what their returns are paid from. The crypto options are kept
+           * for a legacy holding that still needs topping up or moving, but
+           * funding one of those does not make a dollar payout possible.
+           */
           options={[
-            { value: 'usdt', label: 'USDT' },
-            { value: 'btc', label: 'BTC' },
-            { value: 'eth', label: 'ETH' },
-            { value: 'sol', label: 'SOL' },
-            { value: 'bnb', label: 'BNB' },
-            { value: 'xrp', label: 'XRP' },
+            { value: CASH_ASSET_ID, label: 'USD — pays customer returns' },
+            { value: 'usdt', label: 'USDT (legacy)' },
+            { value: 'btc', label: 'BTC (legacy)' },
+            { value: 'eth', label: 'ETH (legacy)' },
+            { value: 'sol', label: 'SOL (legacy)' },
+            { value: 'bnb', label: 'BNB (legacy)' },
+            { value: 'xrp', label: 'XRP (legacy)' },
           ]}
         />
 

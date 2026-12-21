@@ -33,7 +33,8 @@ const transferSchema = z.object({
   amount: z
     .string()
     .trim()
-    .regex(/^\d+(\.\d{1,18})?$/, 'Enter a valid amount.')
+    /* Dollars: the recipient's balance is a dollar figure too. */
+    .regex(/^\d+(\.\d{1,2})?$/, 'Enter a dollar amount, to at most two decimal places.')
     .refine((value) => Number(value) > 0, 'Amount must be greater than zero.'),
   idempotencyKey: z.string().trim().min(8).max(200),
 })

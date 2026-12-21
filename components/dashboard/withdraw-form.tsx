@@ -8,6 +8,7 @@ import { Card, CardBody } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { useToast } from '@/components/ui/toast'
+import { CASH_ASSET_ID } from '@/lib/cash'
 import { listQuotes } from '@/lib/api/markets'
 import { listBalances } from '@/lib/api/wallet'
 import {
@@ -22,9 +23,11 @@ import { AddPayoutAddressDialog } from './add-payout-address'
 /**
  * Requesting a withdrawal.
  *
- * The amount is entered in USD, matching the rest of the panel, and converted
- * to asset units at the quoted price before submission — the asset figure is
- * shown first, because that is what actually leaves the account.
+ * **The amount is dollars, and dollars are what leaves the balance.** The
+ * payout address is a crypto address on a crypto network, because that is how
+ * the money physically reaches the customer — but which coin it is settled in
+ * is the operator's problem, not a conversion applied to the customer's
+ * balance. Entering $100 debits $100.
  *
  * Three things the design did not show but the endpoint requires, and which
  * are therefore here:
@@ -36,17 +39,18 @@ import { AddPayoutAddressDialog } from './add-payout-address'
  * - **An idempotency key**, so a double-click cannot pay out twice.
  */
 
-interface WalletOption {
+/** An asset a payout address can be held on. Never a balance. */
+interface PayoutAsset {
   assetId: string
   symbol: string
-  available: string
-  price: number | null
 }
 
 export function WithdrawForm() {
   const { toast } = useToast()
 
-  const [wallets, setWallets] = useState<WalletOption[]>([])
+  /** Available dollars, as a decimal string. Never parsed for a balance check. */
+  const [available, setAvailable] = useState<string | null>(null)
+  const [payoutAssets, setPayoutAssets] = useState<PayoutAsset[]>([])
   const [addresses, setAddresses] = useState<WithdrawalAddress[]>([])
   const [pending, setPending] = useState<WithdrawalAddress[]>([])
   const [loading, setLoading] = useState(true)
@@ -65,14 +69,17 @@ export function WithdrawForm() {
     await Promise.all([listBalances(), listQuotes(), listWithdrawalAddresses()])
       .then(([balances, quotes, saved]) => {
         if (!active) return
-        const priceByAsset = new Map(quotes.data.map((q) => [q.assetId, q.price]))
-        setWallets(
-          balances.data.map((wallet) => ({
-            assetId: wallet.assetId,
-            symbol: wallet.symbol,
-            available: String(wallet.available),
-            price: priceByAsset.get(wallet.assetId) ?? null,
-          })),
+        const cash = balances.data.find((wallet) => wallet.assetId === CASH_ASSET_ID)
+        setAvailable(cash ? String(cash.available) : '0')
+        /*
+         * Quotes, not balances, because a payout address belongs to a coin on
+         * a chain and the customer holds no coins. This list only populates
+         * the "add an address" dialog.
+         */
+        setPayoutAssets(
+          quotes.data
+            .filter((quote) => quote.assetId !== CASH_ASSET_ID)
+            .map((quote) => ({ assetId: quote.assetId, symbol: quote.symbol })),
         )
         setAddresses(saved.addresses)
         setPending(saved.pending)
@@ -99,43 +106,37 @@ export function WithdrawForm() {
     [addresses, addressId],
   )
 
-  const wallet = useMemo(
-    () => wallets.find((entry) => entry.assetId === destination?.assetId) ?? null,
-    [wallets, destination],
-  )
+  const availableUsd = available === null ? null : Number(available)
 
   const usdAmount = Number(usd)
-  const valid = Number.isFinite(usdAmount) && usdAmount > 0
-  const assetAmount = valid && wallet?.price ? usdAmount / wallet.price : null
-  const availableUsd = wallet?.price != null ? Number(wallet.available) * wallet.price : null
-  const overBalance =
-    assetAmount !== null && wallet !== null && assetAmount > Number(wallet.available)
+  /* Cents only — a payout cannot settle a fraction of one. */
+  const centsValid = usd.trim() === '' || /^\d+(\.\d{1,2})?$/.test(usd.trim())
+  const valid = Number.isFinite(usdAmount) && usdAmount > 0 && centsValid
+  const overBalance = valid && availableUsd !== null && usdAmount > availableUsd
 
   function amountError(): string | undefined {
-    if (!valid || !destination) return undefined
-    if (!wallet) return `You hold no ${destination.assetId.toUpperCase()} to withdraw.`
-    if (wallet.price == null) return `No price is available for ${wallet.symbol} right now.`
-    if (overBalance) return 'More than your available balance for that asset.'
+    if (usd.trim() !== '' && !centsValid) {
+      return 'Dollars and cents only — at most two decimal places.'
+    }
+    if (!valid) return undefined
+    if (overBalance) return 'More than your available balance.'
     return undefined
   }
 
-  const ready =
-    destination !== null &&
-    assetAmount !== null &&
-    !overBalance &&
-    !busy
+  const ready = destination !== null && valid && !overBalance && !busy
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
-    if (!ready || !destination || assetAmount === null) return
+    if (!ready || !destination) return
 
     setBusy(true)
     setError(null)
 
     try {
       const result = await requestWithdrawal({
-        assetId: destination.assetId,
-        amount: assetAmount.toFixed(18).replace(/0+$/, '').replace(/\.$/, ''),
+        // Dollars leave the balance; `destination` is where they are sent.
+        assetId: CASH_ASSET_ID,
+        amount: usd.trim(),
         addressId: destination.id,
         idempotencyKey: key,
       })
@@ -184,7 +185,7 @@ export function WithdrawForm() {
 
         <AddPayoutAddressDialog
           open={addOpen}
-          assets={wallets.map((w) => ({ assetId: w.assetId, symbol: w.symbol }))}
+          assets={payoutAssets}
           onClose={() => setAddOpen(false)}
           onSaved={() => void load()}
         />
@@ -248,25 +249,25 @@ export function WithdrawForm() {
             suffix="USD"
             error={amountError()}
             hint={
-              availableUsd !== null
-                ? `$${formatMoney(availableUsd)} available in ${wallet?.symbol}`
-                : undefined
+              availableUsd !== null ? `$${formatMoney(availableUsd)} available` : undefined
             }
           />
 
-          {assetAmount !== null && !overBalance && (
+          {valid && !overBalance && destination && (
             <dl className="divide-y divide-line rounded-xl border border-line bg-elevate/[0.02]">
               <div className="flex items-baseline justify-between gap-3 p-3.5">
-                <dt className="text-sm text-muted">You send</dt>
+                <dt className="text-sm text-muted">Debited from your balance</dt>
+                <dd className="num text-sm text-ink">${formatMoney(usdAmount)}</dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-3 p-3.5">
+                <dt className="text-sm text-muted">Paid out as</dt>
                 <dd className="num text-sm text-ink">
-                  {assetAmount.toFixed(8).replace(/\.?0+$/, '')} {wallet?.symbol}
+                  {destination.assetId.toUpperCase()} · {networkLabel(destination.network)}
                 </dd>
               </div>
               <div className="flex items-baseline justify-between gap-3 p-3.5">
                 <dt className="text-sm text-muted">To</dt>
-                <dd className="num text-sm text-ink">
-                  {truncateAddress(destination!.address)}
-                </dd>
+                <dd className="num text-sm text-ink">{truncateAddress(destination.address)}</dd>
               </div>
             </dl>
           )}
@@ -306,7 +307,7 @@ export function WithdrawForm() {
 
       <AddPayoutAddressDialog
         open={addOpen}
-        assets={wallets.map((w) => ({ assetId: w.assetId, symbol: w.symbol }))}
+        assets={payoutAssets}
         onClose={() => setAddOpen(false)}
         onSaved={() => void load()}
       />

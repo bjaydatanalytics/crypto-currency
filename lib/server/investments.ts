@@ -14,8 +14,9 @@ import {
   negate,
   postTransaction,
 } from './ledger'
-import { sendTransactionNotice } from './mailer'
+import { sendInvestmentReturnNotice } from './mailer'
 import { getMarketQuotes } from './market-service'
+import { priceMapFrom } from './pricing'
 import type { RequestContext } from './session'
 
 /**
@@ -202,8 +203,15 @@ export async function subscribeToPlan(input: {
 
   /* --- value the stake, for the plan's min/max in its own currency ---- */
 
+  /*
+   * For the cash asset this is an identity: $100 staked is $100 of plan
+   * minimum, with no quote in the middle. That matters beyond tidiness — the
+   * old path could refuse an investment outright when the price provider was
+   * unreachable, so a customer with ample funds was told their stake was below
+   * a minimum it comfortably cleared.
+   */
   const market = await getMarketQuotes()
-  const price = market.quotes.find((quote) => quote.assetId === input.assetId)?.price ?? null
+  const price = priceMapFrom(market.quotes).get(input.assetId) ?? null
   const usdValue = price === null ? null : Number(input.amount) * price
 
   if (plan.minimumAmount !== null) {
@@ -411,13 +419,18 @@ export async function matureInvestment(
     .limit(1)
 
   if (owner) {
-    await sendTransactionNotice({
-      userId: row.userId,
+    /*
+     * Its own notice, not a deposit notice with the plan name wedged into the
+     * network field. The customer has been waiting out a term and needs to be
+     * told the contract ended, what the interest came to, and what the total
+     * credited was — a "Deposit credited" email says none of that.
+     */
+    await sendInvestmentReturnNotice({
       to: owner.email,
-      kind: 'deposit',
-      amount: sumOf(row.principal, row.expectedReturn),
-      asset: row.assetId.toUpperCase(),
-      network: `${row.planName} matured`,
+      planName: row.planName,
+      principal: row.principal,
+      interest: row.expectedReturn,
+      total: sumOf(row.principal, row.expectedReturn),
     })
   }
 

@@ -28,6 +28,11 @@ import { AddressQr, CopyField } from './deposit-address-panel'
  * blank where an address should be, on the one screen where a missing value
  * costs someone their money. An account with no addresses yet is told so.
  *
+ * **The amount is dollars, and dollars are what gets credited.** The gateway
+ * says where to send the money, not what the balance is held in: a customer
+ * who deposits $250 through a USDT address has $250, and that figure never
+ * moves with the market. Nothing on this screen converts anything.
+ *
  * Submit shows the address; **Done raises a deposit request**. The two are
  * deliberately separate presses: the first is "show me where to send it", the
  * second is the customer stating they have sent it. Only the second writes a
@@ -107,7 +112,13 @@ export function DepositDialog({ open, onClose }: { open: boolean; onClose: () =>
   const selected = gateways.find((g) => g.key === gatewayKey) ?? null
 
   const usd = Number(amount)
-  const amountValid = Number.isFinite(usd) && usd > 0
+  /*
+   * Two decimal places, enforced here as well as server-side. A balance
+   * carrying fractions of a cent can never be withdrawn down to zero, and the
+   * place to refuse that is before somebody has sent the money.
+   */
+  const centsValid = amount.trim() === '' || /^\d+(\.\d{1,2})?$/.test(amount.trim())
+  const amountValid = Number.isFinite(usd) && usd > 0 && centsValid
   const ready = selected !== null && amountValid
 
   /**
@@ -193,7 +204,7 @@ export function DepositDialog({ open, onClose }: { open: boolean; onClose: () =>
 
             <dl className="divide-y divide-line rounded-xl border border-line bg-elevate/[0.02] text-sm">
               <div className="flex items-baseline justify-between gap-3 p-3">
-                <dt className="text-muted">Amount you entered</dt>
+                <dt className="text-muted">Will be credited</dt>
                 <dd className="num text-ink">${formatMoney(usd)}</dd>
               </div>
               <div className="flex items-baseline justify-between gap-3 p-3">
@@ -203,8 +214,10 @@ export function DepositDialog({ open, onClose }: { open: boolean; onClose: () =>
             </dl>
 
             <p className="text-[13px] leading-relaxed text-muted">
-              Send the amount above to that address, then press Done. Your request goes to an
-              operator for approval and your balance updates once they approve it.
+              Send ${formatMoney(usd)} worth of {selected.label} to that address, then press
+              Done. Your request goes to an operator for approval, and{' '}
+              <strong className="font-semibold text-ink/80">${formatMoney(usd)}</strong> is
+              credited to your balance once they approve it — not a converted amount.
             </p>
 
             <Input
@@ -257,8 +270,9 @@ export function DepositDialog({ open, onClose }: { open: boolean; onClose: () =>
             ) : (
               <>
                 <Select
-                  label="Select Gateway"
+                  label="Pay with"
                   required
+                  hint="Where you send the funds. Your balance is held in dollars either way."
                   value={gatewayKey}
                   onChange={(event) => setGatewayKey(event.target.value)}
                   options={[
@@ -268,16 +282,19 @@ export function DepositDialog({ open, onClose }: { open: boolean; onClose: () =>
                 />
 
                 <Input
-                  label="Amount"
+                  label="Amount to deposit"
                   required
                   value={amount}
                   onChange={(event) => setAmount(event.target.value)}
                   inputMode="decimal"
                   placeholder="0.00"
                   suffix="USD"
+                  hint="Credited to your balance in dollars, exactly as entered."
                   error={
                     amount.trim() !== '' && !amountValid
-                      ? 'Enter an amount greater than zero.'
+                      ? centsValid
+                        ? 'Enter an amount greater than zero.'
+                        : 'Dollars and cents only — at most two decimal places.'
                       : undefined
                   }
                 />

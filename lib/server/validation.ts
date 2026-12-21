@@ -248,6 +248,28 @@ export const ticketQuerySchema = z.object({
   unassigned: z.coerce.boolean().optional(),
 })
 
+/**
+ * A dollar amount a customer submits, as a string.
+ *
+ * Two decimal places, not eighteen. Balances are held in dollars, and an
+ * amount carrying fractions of a cent produces a figure that can never be paid
+ * out or withdrawn down to zero — so the place to refuse one is at the edge,
+ * before it reaches the ledger.
+ *
+ * Still a string, never `z.number()`, for the reason given on
+ * `decimalAmountSchema`: a JavaScript number is an IEEE-754 double and cannot
+ * represent 0.1 exactly, and parsing money to a float and back is how a
+ * balance ends up off by a rounding error that belongs to a real person.
+ */
+export const cashAmountSchema = z
+  .string()
+  .trim()
+  .regex(
+    /^\d+(\.\d{1,2})?$/,
+    'Enter a dollar amount, to at most two decimal places, e.g. 250 or 1250.75.',
+  )
+  .refine((value) => Number(value) > 0, 'Amount must be greater than zero.')
+
 /* ------------------------------------------------------------------ */
 /* Investments                                                         */
 /* ------------------------------------------------------------------ */
@@ -255,12 +277,8 @@ export const ticketQuerySchema = z.object({
 export const subscribeToPlanSchema = z.object({
   planId: z.string().trim().min(1).max(32),
   assetId: z.string().trim().min(1).max(32).toLowerCase(),
-  /** Decimal string, never a float — see `decimalAmountSchema` below. */
-  amount: z
-    .string()
-    .trim()
-    .regex(/^\d+(\.\d{1,18})?$/, 'Enter a valid amount.')
-    .refine((value) => Number(value) > 0, 'Amount must be greater than zero.'),
+  /** Dollars, as a string. The stake is locked exactly as entered. */
+  amount: cashAmountSchema,
   /** Client-supplied so a double-submit cannot open two contracts. */
   idempotencyKey: z.string().trim().min(8).max(200),
   /**
@@ -285,6 +303,10 @@ export const adminInvestmentActionSchema = z.discriminatedUnion('action', [
 
 export const fundTreasurySchema = z.object({
   assetId: z.string().trim().min(1).max(32).toLowerCase(),
+  /*
+   * Still 18 places here. An operator funding the treasury may be moving a
+   * legacy crypto holding, where the precision is the chain's and not ours.
+   */
   amount: z
     .string()
     .trim()
