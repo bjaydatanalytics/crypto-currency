@@ -168,3 +168,20 @@ export function delay(ms: number) {
 export function initials(first: string, last: string) {
   return `${first.charAt(0)}${last.charAt(0)}`.toUpperCase()
 }
+
+/**
+ * An amount with its unit, written the way that unit is written.
+ *
+ * Dollars take a leading sign — "$250.00", not "250.00 USD" — because that is
+ * how money reads, and because since balances became dollar-denominated the
+ * symbol is the same on every row, where it is noise rather than information.
+ * Crypto amounts keep the trailing symbol, which is the only thing identifying
+ * which coin moved.
+ *
+ * Takes the decimal string, not a parsed number: the caller has already
+ * trimmed it for display, and re-parsing money to a float to reformat it is
+ * how a figure stops matching the ledger it came from.
+ */
+export function formatWithUnit(amount: string, symbol: string | null | undefined): string {
+  return symbol?.toUpperCase() === 'USD' ? `$${amount}` : `${amount} ${symbol ?? ''}`.trim()
+}

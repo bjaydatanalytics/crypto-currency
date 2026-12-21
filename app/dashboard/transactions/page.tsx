@@ -15,7 +15,7 @@ import {
   type Remark,
   type TransactionHistoryPage,
 } from '@/lib/api/transaction-history'
-import { cn, formatDate } from '@/lib/utils'
+import { cn, formatDate, formatWithUnit } from '@/lib/utils'
 
 /**
  * My transaction history.
@@ -229,7 +229,7 @@ export default function TransactionsPage() {
                           )}
                         >
                           {tx.direction === 'plus' ? '+' : '−'}
-                          {trimZeros(tx.amount)} {tx.symbol}
+                          {formatWithUnit(trimZeros(tx.amount), tx.symbol)}
                         </p>
                         <p className="mt-0.5 text-xs text-muted">
                           {tx.direction === 'plus' ? 'Balance added' : 'Balance subtracted'}

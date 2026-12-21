@@ -8,7 +8,7 @@ import {
   fetchMyDepositRequests,
   type MyDepositRequest,
 } from '@/lib/api/deposit-requests'
-import { formatDate } from '@/lib/utils'
+import { formatDate, formatWithUnit } from '@/lib/utils'
 
 /**
  * Deposit requests the customer has raised that nobody has decided yet.
@@ -67,7 +67,7 @@ export function PendingDeposits() {
             >
               <div className="min-w-0">
                 <p className="num text-sm font-medium text-ink">
-                  {item.amount} {item.symbol}
+                  {formatWithUnit(item.amount, item.symbol)}
                 </p>
                 <p className="text-xs text-muted">
                   Reference #{item.reference} · submitted {formatDate(item.detectedAt)}

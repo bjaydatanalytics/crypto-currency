@@ -2,7 +2,7 @@ import { CalendarClock } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import type { InvestmentContract, InvestmentState } from '@/lib/api/investments'
-import { formatDate } from '@/lib/utils'
+import { formatDate, formatWithUnit } from '@/lib/utils'
 
 /**
  * One of the customer's own contracts.
@@ -49,7 +49,7 @@ export function ContractCard({ contract }: { contract: InvestmentContract }) {
 
       <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-line pt-4 text-sm sm:grid-cols-4">
         <Field label={contract.status === 'active' ? 'Locked' : 'Principal'}>
-          {trimZeros(contract.principal)} {contract.assetSymbol}
+          {formatWithUnit(trimZeros(contract.principal), contract.assetSymbol)}
         </Field>
 
         <div>
@@ -59,7 +59,7 @@ export function ContractCard({ contract }: { contract: InvestmentContract }) {
           <dd className="num mt-1 text-accent">
             {contract.status === 'cancelled'
               ? '—'
-              : `${trimZeros(contract.expectedReturn)} ${contract.assetSymbol}`}
+              : formatWithUnit(trimZeros(contract.expectedReturn), contract.assetSymbol)}
           </dd>
         </div>
 

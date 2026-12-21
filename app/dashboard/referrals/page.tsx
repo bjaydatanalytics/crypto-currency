@@ -9,7 +9,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { useToast } from '@/components/ui/toast'
 import { SkeletonRows } from '@/components/ui/skeleton'
 import { fetchReferralSummary, type ReferralSummary } from '@/lib/api/referrals'
-import { formatDate } from '@/lib/utils'
+import { formatDate, formatWithUnit } from '@/lib/utils'
 
 /**
  * My Referrals.
@@ -164,8 +164,7 @@ export default function ReferralsPage() {
               <ul className="mt-3 flex flex-wrap gap-4">
                 {data.earnings.map((earning) => (
                   <li key={earning.assetId} className="num text-xl font-bold text-positive">
-                    {trimZeros(earning.amount)}{' '}
-                    <span className="text-sm font-medium text-muted">{earning.symbol}</span>
+                    {formatWithUnit(trimZeros(earning.amount), earning.symbol)}
                   </li>
                 ))}
               </ul>
