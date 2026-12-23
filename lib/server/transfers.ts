@@ -16,7 +16,7 @@ import {
   negate,
   postTransaction,
 } from './ledger'
-import { sendSecurityAlert, sendTransactionNotice } from './mailer'
+import { sendNoticeEmail, sendSecurityAlert, sendTransactionNotice } from './mailer'
 import type { RequestContext } from './session'
 
 /**
@@ -623,6 +623,20 @@ export async function requestWithdrawal(input: {
       })
       .returning()
 
+    const [owner] = await db
+      .select({ email: users.email })
+      .from(users)
+      .where(eq(users.id, input.userId))
+      .limit(1)
+    if (owner) {
+      await sendNoticeEmail({
+        to: owner.email,
+        title: 'Withdrawal request received',
+        body: `Your request to withdraw ${row.amount} ${row.assetId.toUpperCase()} was received and is awaiting admin approval.`,
+        href: '/dashboard/withdrawals',
+        ctaLabel: 'View withdrawal',
+      })
+    }
     return row
   })
 }
@@ -694,6 +708,21 @@ export async function approveWithdrawal(
     },
     context,
   })
+
+  const [owner] = await db
+    .select({ email: users.email })
+    .from(users)
+    .where(eq(users.id, withdrawal.userId))
+    .limit(1)
+  if (owner) {
+    await sendNoticeEmail({
+      to: owner.email,
+      title: 'Withdrawal approved',
+      body: `Your withdrawal of ${withdrawal.amount} ${withdrawal.assetId.toUpperCase()} was approved and is ready for payment.`,
+      href: '/dashboard/withdrawals',
+      ctaLabel: 'View withdrawal',
+    })
+  }
 
   return row
 }
