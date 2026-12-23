@@ -2,6 +2,7 @@ import 'server-only'
 import { and, desc, eq, gt, isNull, lte, sql } from 'drizzle-orm'
 import { db } from '@/db'
 import { assets, users } from '@/db/schema'
+import { CASH_ASSET_ID } from '@/lib/cash'
 import { deposits, withdrawalAddresses, withdrawals } from '@/db/ledger-schema'
 import { getNetwork, networkLabel } from '@/lib/deposit-networks'
 import { assertValidAddress, AddressValidationError, checkAddressTag } from './address-validation'
@@ -136,7 +137,9 @@ export async function recordDepositArrival(
     .insert(deposits)
     .values({
       userId: input.userId,
-      assetId: input.assetId,
+      // Customer balances are held in dollars. The submitted asset identifies
+      // the payment gateway/address, not the asset that becomes investable.
+      assetId: CASH_ASSET_ID,
       amount: input.amount,
       network: assigned.network,
       address: assigned.address,

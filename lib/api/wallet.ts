@@ -17,7 +17,7 @@
 import { platform } from '../config'
 import { demoWallets } from '../mock-data'
 import type { ApiResult, WalletBalance } from '../types'
-import { request, withCapability, withFallback } from './client'
+import { request, withFallback } from './client'
 
 /**
  * What `/api/wallet/balances` actually sends.
@@ -54,8 +54,20 @@ interface BalancesResponse {
  * this type.
  */
 export async function listBalances(): Promise<ApiResult<WalletBalance[]>> {
-  return withCapability(
-    platform.custodyEnabled,
+  if (platform.apiBaseUrl.length > 0) {
+    const response = await request<BalancesResponse>('/wallet/balances')
+    return {
+      data: response.wallets.map((wallet) => ({
+        ...wallet,
+        available: Number(wallet.available),
+        locked: Number(wallet.locked),
+        usdValue: wallet.usdValue ?? 0,
+      })),
+      isMock: false,
+    }
+  }
+
+  return withFallback(
     async () => {
       const response = await request<BalancesResponse>('/wallet/balances')
       return response.wallets.map((wallet) => ({
@@ -67,8 +79,6 @@ export async function listBalances(): Promise<ApiResult<WalletBalance[]>> {
         usdValue: wallet.usdValue ?? 0,
       }))
     },
-    // No custodian means no wallets exist — not wallets that happen to be empty.
-    () => [],
     () => demoWallets,
   )
 }

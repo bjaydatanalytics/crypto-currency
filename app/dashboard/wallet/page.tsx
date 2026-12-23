@@ -5,6 +5,7 @@ import {
   ArrowDownToLine,
   ArrowLeftRight,
   ArrowUpFromLine,
+  TrendingUp,
   Wallet as WalletIcon,
 } from 'lucide-react'
 import { DashboardHeader } from '@/components/dashboard/dashboard-header'
@@ -100,11 +101,15 @@ export default function WalletPage() {
                 </div>
               </dl>
 
-              <div className="mt-5 grid gap-2 sm:grid-cols-3">
+              <div className="mt-5 grid gap-2 sm:grid-cols-4">
                 <Button size="sm" variant="secondary" onClick={openDeposit}>
                   <ArrowDownToLine className="h-3.5 w-3.5" aria-hidden="true" />
                   Deposit
                 </Button>
+                <ButtonLink href="/dashboard/investments/plans" size="sm">
+                  <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />
+                  Invest balance
+                </ButtonLink>
                 <ButtonLink href="/dashboard/withdrawals" size="sm" variant="secondary">
                   <ArrowUpFromLine className="h-3.5 w-3.5" aria-hidden="true" />
                   Withdraw

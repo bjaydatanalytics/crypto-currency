@@ -72,6 +72,9 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 
   const response = await fetch(url.toString(), {
     ...rest,
+    // Balances and investment eligibility are mutable account data. Never
+    // reuse a browser/Next cached response after a deposit is approved.
+    cache: 'no-store',
     headers: {
       'Content-Type': 'application/json',
       ...headers,

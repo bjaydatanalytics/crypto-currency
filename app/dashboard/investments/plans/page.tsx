@@ -12,7 +12,10 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useToast } from '@/components/ui/toast'
 import { listPlans } from '@/lib/api/investments'
+import { listBalances } from '@/lib/api/wallet'
+import { CASH_ASSET_ID } from '@/lib/cash'
 import type { InvestmentPlan } from '@/lib/types'
+import { formatCurrency } from '@/lib/utils'
 
 /** A plan paired with the figures its card needs, so neither is recomputed. */
 interface InvestablePlan {
@@ -32,6 +35,7 @@ export default function InvestmentPlansPage() {
   const [plans, setPlans] = useState<InvestablePlan[] | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [choosing, setChoosing] = useState<InvestmentPlan | null>(null)
+  const [availableBalance, setAvailableBalance] = useState<number | null>(null)
 
   const load = useCallback(async () => {
     try {
@@ -52,6 +56,17 @@ export default function InvestmentPlansPage() {
     void load()
   }, [load])
 
+  useEffect(() => {
+    let active = true
+    void listBalances().then(({ data }) => {
+      if (!active) return
+      setAvailableBalance(data.find((wallet) => wallet.assetId === CASH_ASSET_ID)?.available ?? 0)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
+
   return (
     <>
       <DashboardHeader title="Investment Plans" />
@@ -66,6 +81,12 @@ export default function InvestmentPlansPage() {
             All Investment
           </Link>
           <h1 className="mt-1.5 text-2xl font-bold tracking-tight text-ink">Investment Plans</h1>
+          <p className="mt-2 text-sm text-muted">
+            Available account balance:{' '}
+            <span className="num font-semibold text-ink">
+              {availableBalance === null ? 'Loading…' : formatCurrency(availableBalance)}
+            </span>
+          </p>
         </div>
 
         {loadError ? (

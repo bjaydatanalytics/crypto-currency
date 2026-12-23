@@ -1,10 +1,11 @@
-import { Info } from 'lucide-react'
+import { Info, TrendingUp } from 'lucide-react'
 import { DashboardHeader } from '@/components/dashboard/dashboard-header'
 import { DepositAddressPanel } from '@/components/dashboard/deposit-address-panel'
 import { DepositButton } from '@/components/dashboard/deposit-button'
 import { PendingDeposits } from '@/components/dashboard/pending-deposits'
 import { TransactionHistory } from '@/components/dashboard/transaction-history'
 import { Card, CardBody } from '@/components/ui/card'
+import { ButtonLink } from '@/components/ui/button'
 
 export default function DepositsPage() {
   return (
@@ -20,7 +21,13 @@ export default function DepositsPage() {
               deposit wallet, and you invest from that wallet.
             </p>
           </div>
-          <DepositButton />
+          <div className="flex flex-wrap gap-2">
+            <DepositButton />
+            <ButtonLink href="/dashboard/investments/plans" variant="secondary">
+              <TrendingUp className="h-3.5 w-3.5" aria-hidden="true" />
+              Invest available balance
+            </ButtonLink>
+          </div>
         </div>
 
         <PendingDeposits />
