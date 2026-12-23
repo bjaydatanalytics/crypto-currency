@@ -67,7 +67,7 @@ export const GET = withErrorHandling(async () => {
   return ok({ addresses: usable.map(shape), pending: pending.map(shape) })
 })
 
-/** POST — add an address. It enters a cooling-off window before it is usable. */
+/** POST — add an address. Withdrawals still require admin approval. */
 export const POST = withErrorHandling(async (request: Request) => {
   const guard = await requireUser()
   if (!guard.ok) return guard.response
@@ -92,9 +92,7 @@ export const POST = withErrorHandling(async (request: Request) => {
         label: row.label,
         activeFrom: row.activeFrom.toISOString(),
       },
-      message:
-        'Address saved. It becomes available for withdrawals after a short cooling-off ' +
-        'period — that delay is what stops a stolen session draining funds to a new address.',
+      message: 'Address saved. Withdrawals to it are available immediately, subject to admin approval.',
     })
   } catch (error) {
     if (error instanceof AddressValidationError) return badRequest(error.message)

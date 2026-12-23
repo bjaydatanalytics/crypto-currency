@@ -33,8 +33,11 @@ import type { RequestContext } from './session'
  * the realistic failure here is a double-click, not a network partition.
  */
 
-/** New withdrawal addresses cannot be used for this long after being added. */
-const ADDRESS_COOLING_OFF_MS = 24 * 60 * 60 * 1000
+/**
+ * Address approval is handled by the withdrawal review workflow. Once an
+ * address is saved and active, the admin can approve the customer's withdrawal
+ * immediately; no separate time-based lock is applied.
+ */
 
 /* ------------------------------------------------------------------ */
 /* Deposit addresses                                                   */
@@ -502,8 +505,8 @@ export async function addWithdrawalAddress(input: {
       addressTag: input.addressTag,
       label: input.label,
       status: 'active',
-      // Usable only after the cooling-off window.
-      activeFrom: new Date(Date.now() + ADDRESS_COOLING_OFF_MS),
+      // No cooling-off window: admin approval of the withdrawal is the control.
+      activeFrom: new Date(),
     })
     .onConflictDoNothing()
     .returning()
@@ -513,7 +516,7 @@ export async function addWithdrawalAddress(input: {
   await sendSecurityAlert(
     input.userEmail,
     `A new withdrawal address was added for ${input.assetId.toUpperCase()}. ` +
-      'It cannot be used for 24 hours.',
+      'Withdrawals still require admin approval.',
   )
 
   return row
