@@ -14,7 +14,7 @@ import {
   negate,
   postTransaction,
 } from './ledger'
-import { sendInvestmentReturnNotice } from './mailer'
+import { sendInvestmentOpenedNotice, sendInvestmentReturnNotice } from './mailer'
 import { getMarketQuotes } from './market-service'
 import { priceMapFrom } from './pricing'
 import type { RequestContext } from './session'
@@ -316,6 +316,44 @@ export async function subscribeToPlan(input: {
     },
     context: input.context,
   })
+
+  /**
+   * The customer's copy of the agreement.
+   *
+   * Every line of this is wrapped, including the address lookup.
+   *
+   * By the time it runs the contract is committed and the principal is locked,
+   * so anything that throws here reports a failure for an investment that
+   * actually succeeded — and the customer, told to try again, opens a second
+   * contract against the same money. `recordAudit` above swallows its errors
+   * for the same reason, and `sendInvestmentOpenedNotice` swallows its own;
+   * the lookup is the one step that would otherwise propagate.
+   */
+  try {
+    const [owner] = await db
+      .select({ email: users.email })
+      .from(users)
+      .where(eq(users.id, input.userId))
+      .limit(1)
+
+    if (owner) {
+      await sendInvestmentOpenedNotice({
+        to: owner.email,
+        planName: plan.name,
+        principal: input.amount,
+        ratePercent: plan.fixedRatePercent,
+        rateBasis: plan.rateBasis,
+        durationDays: plan.durationDays,
+        expectedReturn,
+        totalAtMaturity: sumOf(input.amount, expectedReturn),
+        maturesAt,
+        yieldSource: plan.yieldSource,
+        riskDisclosure: plan.riskDisclosure,
+      })
+    }
+  } catch (error) {
+    console.error('[investments] could not send the opening notice', error)
+  }
 
   return toView(row, asset.symbol)
 }

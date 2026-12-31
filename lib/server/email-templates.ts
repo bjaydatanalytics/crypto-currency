@@ -2,6 +2,34 @@ import 'server-only'
 import type { Brand } from '@/lib/server/site-settings'
 
 /**
+ * A dollar figure: readable, and still exactly the amount that was posted.
+ *
+ * Ledger values are `numeric(38, 18)` and arrive as strings like "22.5" or
+ * "450.000000000000000000". Interpolated raw they render as "$22.5" and
+ * "$450.000000000000000000" — the first reads as an unfinished number in a
+ * document someone is asked to keep as a record, the second as machine output.
+ *
+ * So trailing zeros are trimmed and the result padded to at least two places.
+ * Nothing is rounded and no float is involved: "16.6665" stays "16.6665".
+ * That matters because these figures are reconciled against the ledger — the
+ * deposit notice below says so explicitly — and a cent invented or lost for
+ * the sake of a tidy column is a figure that will not match.
+ */
+function dollars(amount: string): string {
+  const negative = amount.startsWith('-')
+  const [whole, fraction = ''] = amount.replace('-', '').split('.')
+
+  const trimmed = fraction.replace(/0+$/, '')
+  const places = trimmed.length < 2 ? trimmed.padEnd(2, '0') : trimmed
+
+  // Thousands separators on the whole part only: "$100,000.00" is read at a
+  // glance, "$100000.00" has to be counted.
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+
+  return `${negative ? '-' : ''}${grouped}.${places}`
+}
+
+/**
  * Email templates.
  *
  * Every message ships both HTML and plain text — some clients render only text,
@@ -198,7 +226,7 @@ export function transactionEmail(options: {
    * written. Crypto amounts keep the trailing symbol, where it is the only
    * thing identifying which coin moved.
    */
-  const money = asset.toUpperCase() === 'USD' ? `$${amount}` : `${amount} ${asset}`
+  const money = asset.toUpperCase() === 'USD' ? `$${dollars(amount)}` : `${amount} ${asset}`
 
   const line = credited
     ? `${money} has been credited to your account.`
@@ -265,21 +293,21 @@ export function investmentReturnEmail(options: {
 
   const details: Array<[string, string]> = [
     ['Plan', planName],
-    ['Principal returned', `$${principal}`],
-    ['Interest earned', `$${interest}`],
-    ['Total credited', `$${total}`],
+    ['Principal returned', `$${dollars(principal)}`],
+    ['Interest earned', `$${dollars(interest)}`],
+    ['Total credited', `$${dollars(total)}`],
     ['Matured at', occurredAt.toUTCString()],
   ]
 
   return {
-    subject: `${planName} matured — $${total} credited`,
+    subject: `${planName} matured — $${dollars(total)} credited`,
     html: layout({
       brand,
       heading,
       body:
         `<p style="margin:0 0 12px;"><strong style="color:${COLORS.ink};">` +
         `Your ${escapeHtml(planName)} contract has reached the end of its term. ` +
-        `$${escapeHtml(total)} has been credited to your balance.</strong></p>` +
+        `$${escapeHtml(dollars(total))} has been credited to your balance.</strong></p>` +
         details
           .map(
             ([label, value]) =>
@@ -294,9 +322,118 @@ export function investmentReturnEmail(options: {
       heading,
       '',
       `Your ${planName} contract has reached the end of its term.`,
-      `$${total} has been credited to your balance.`,
+      `$${dollars(total)} has been credited to your balance.`,
       '',
       ...details.map(([label, value]) => `${label}: ${value}`),
+      '',
+      securityFooter(brand),
+    ].join('\n'),
+  }
+}
+
+/**
+ * A contract has been opened.
+ *
+ * Deliberately a full record of the terms rather than a receipt for the
+ * amount. The rate, the basis, the term and the maturity date are what the
+ * customer agreed to, and `investments` freezes all of them at subscription
+ * precisely because an operator can later edit the plan they came from. This
+ * email is the copy held by the other party to that agreement.
+ *
+ * It states plainly that the principal is locked. That is the one fact a
+ * customer is most likely to be wrong about, and the worst moment to discover
+ * it is when they try to withdraw.
+ *
+ * No link, like every other account notification here: a message about your
+ * money carrying a button to click is the shape of every phishing attempt.
+ */
+export function investmentOpenedEmail(options: {
+  brand: Brand
+  planName: string
+  principal: string
+  ratePercent: string
+  rateBasis: string
+  durationDays: number
+  expectedReturn: string
+  totalAtMaturity: string
+  maturesAt: Date
+  yieldSource: string
+  riskDisclosure: string
+}): RenderedEmail {
+  const {
+    brand,
+    planName,
+    principal,
+    ratePercent,
+    rateBasis,
+    durationDays,
+    expectedReturn,
+    totalAtMaturity,
+    maturesAt,
+    yieldSource,
+    riskDisclosure,
+  } = options
+
+  const heading = 'Your investment has started'
+
+  /*
+   * Spelled out, because "12%" alone means two different payouts here. A
+   * per-term rate pays 12% of the principal once; an annual rate on a 90-day
+   * contract pays roughly a quarter of that.
+   */
+  const rate =
+    rateBasis === 'annual'
+      ? `${ratePercent}% a year, pro-rated over the term`
+      : `${ratePercent}% for the full term`
+
+  const details: Array<[string, string]> = [
+    ['Plan', planName],
+    ['Amount invested', `$${dollars(principal)}`],
+    ['Rate', rate],
+    ['Term', durationDays === 1 ? '1 day' : `${durationDays} days`],
+    ['Expected interest', `$${dollars(expectedReturn)}`],
+    ['Total at maturity', `$${dollars(totalAtMaturity)}`],
+    ['Matures on', maturesAt.toUTCString()],
+  ]
+
+  return {
+    subject: `${planName} started — $${dollars(principal)} invested`,
+    html: layout({
+      brand,
+      heading,
+      body:
+        `<p style="margin:0 0 12px;"><strong style="color:${COLORS.ink};">` +
+        `$${escapeHtml(dollars(principal))} has been placed into ${escapeHtml(planName)}. ` +
+        `It is locked until the contract matures, when $${escapeHtml(dollars(totalAtMaturity))} ` +
+        `is credited to your balance.</strong></p>` +
+        details
+          .map(
+            ([label, value]) =>
+              `<p style="margin:0 0 6px;color:${COLORS.muted};">${escapeHtml(label)}: <span style="color:${COLORS.ink};">${escapeHtml(value)}</span></p>`,
+          )
+          .join('') +
+        `<p style="margin:16px 0 6px;color:${COLORS.muted};">How the return is generated: ` +
+        `<span style="color:${COLORS.ink};">${escapeHtml(yieldSource)}</span></p>` +
+        `<p style="margin:0;color:${COLORS.muted};">Risk: ` +
+        `<span style="color:${COLORS.ink};">${escapeHtml(riskDisclosure)}</span></p>`,
+      footnote:
+        'These terms are fixed for the life of this contract and will not change, ' +
+        'even if the plan they came from is later edited. Keep this email as your record. ' +
+        'Sign in to your dashboard to see the contract at any time.',
+    }),
+    text: [
+      heading,
+      '',
+      `$${dollars(principal)} has been placed into ${planName}.`,
+      `It is locked until the contract matures, when $${dollars(totalAtMaturity)} is credited to your balance.`,
+      '',
+      ...details.map(([label, value]) => `${label}: ${value}`),
+      '',
+      `How the return is generated: ${yieldSource}`,
+      `Risk: ${riskDisclosure}`,
+      '',
+      'These terms are fixed for the life of this contract and will not change,',
+      'even if the plan they came from is later edited. Keep this email as your record.',
       '',
       securityFooter(brand),
     ].join('\n'),

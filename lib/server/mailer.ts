@@ -3,6 +3,7 @@ import nodemailer, { type Transporter } from 'nodemailer'
 import { env } from './env'
 import { getBrand } from './site-settings'
 import {
+  investmentOpenedEmail,
   investmentReturnEmail,
   noticeEmail,
   passwordResetEmail,
@@ -273,6 +274,40 @@ export async function sendNoticeEmail(options: {
     )
   } catch (error) {
     console.error('[mail] notice failed', error)
+    return { sent: false, reason: 'notice_failed' }
+  }
+}
+
+/**
+ * Confirms a contract the customer has just opened, with its full terms.
+ *
+ * Ungated, like the other money notices: this is the record of an agreement
+ * they just entered, not an activity update. Somebody who has turned off
+ * notifications has not asked to stop receiving contract notes.
+ *
+ * Never throws. The principal is already locked and the contract already
+ * written by the time this runs — failing the subscription because a
+ * confirmation email bounced would roll back an investment the customer
+ * successfully made.
+ */
+export async function sendInvestmentOpenedNotice(options: {
+  to: string
+  planName: string
+  principal: string
+  ratePercent: string
+  rateBasis: string
+  durationDays: number
+  expectedReturn: string
+  totalAtMaturity: string
+  maturesAt: Date
+  yieldSource: string
+  riskDisclosure: string
+}): Promise<MailResult> {
+  try {
+    const { to, ...terms } = options
+    return await send(to, investmentOpenedEmail({ brand: await getBrand(), ...terms }))
+  } catch (error) {
+    console.error('[mail] investment opened notice failed', error)
     return { sent: false, reason: 'notice_failed' }
   }
 }
