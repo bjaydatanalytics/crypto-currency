@@ -84,6 +84,21 @@ export async function requestPasswordReset(email: string): Promise<ApiResult<{ s
   )
 }
 
+/**
+ * Completes a reset using the token from the emailed link.
+ *
+ * No `withFallback`, unlike `requestPasswordReset` above. A demo fallback here
+ * would tell someone their password had been changed when nothing happened,
+ * and they would discover otherwise at the login screen with no working
+ * credentials and a token they have already spent.
+ */
+export async function resetPassword(
+  token: string,
+  password: string,
+): Promise<{ reset: boolean; message: string }> {
+  return request('/auth/reset-password', { method: 'POST', body: { token, password } })
+}
+
 export async function getCurrentUser(): Promise<ApiResult<User>> {
   return withFallback(
     // `/auth/me` answers with an envelope, not a bare user. Typing it as `User`
