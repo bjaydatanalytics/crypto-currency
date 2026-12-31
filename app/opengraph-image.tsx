@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { ImageResponse } from 'next/og'
 import { brand as siteConfig } from '@/lib/config'
-import { getBrand } from '@/lib/server/site-settings'
 
 /**
  * Open Graph / Twitter card image.
@@ -16,9 +17,24 @@ export const alt = `${siteConfig.name} — ${siteConfig.tagline}`
 export const size = { width: 1200, height: 630 }
 export const contentType = 'image/png'
 
-export default async function OpengraphImage() {
-  const brand = await getBrand()
+/**
+ * The full lockup, inlined as a data URI — the build has no server to fetch
+ * `/logo-lockup.png` from. Safe here because the card is near black; the
+ * "Investment" line of the artwork is too pale to use on a light surface.
+ */
+const lockup = `data:image/png;base64,${readFileSync(
+  join(process.cwd(), 'public', 'logo-lockup.png'),
+).toString('base64')}`
 
+/**
+ * No longer reads the database.
+ *
+ * The brand name used to be drawn as text here, so it had to come from
+ * `site_settings`. The lockup artwork carries the wordmark itself, which means
+ * renaming the brand at /admin/settings no longer changes this card — new
+ * artwork does, via `scripts/build-logo-assets.mjs`.
+ */
+export default function OpengraphImage() {
   return new ImageResponse(
     (
       <div
@@ -36,36 +52,9 @@ export default async function OpengraphImage() {
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
-          <svg width="52" height="52" viewBox="0 0 32 32" fill="none">
-            <rect
-              x="0.75"
-              y="0.75"
-              width="30.5"
-              height="30.5"
-              rx="9"
-              stroke="#B8FF00"
-              strokeOpacity="0.4"
-              strokeWidth="1.5"
-            />
-            <path
-              d="M8 20.5L13.5 12.5L17.5 17.5L24 9"
-              stroke="#B8FF00"
-              strokeWidth="2.25"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <circle cx="24" cy="9" r="2.4" fill="#B8FF00" />
-          </svg>
-          <span
-            style={{
-              fontSize: 30,
-              fontWeight: 700,
-              letterSpacing: 9,
-              color: '#FFFFFF',
-            }}
-          >
-            {brand.wordmark}
-          </span>
+          {/* The lockup carries the wordmark, so no text is drawn beside it. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={lockup} alt="" height={72} />
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column' }}>

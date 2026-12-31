@@ -96,7 +96,7 @@ function AdminSidebarInner({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-[68px] shrink-0 items-center gap-2.5 border-b border-line px-5">
-        <LogoMark className="h-7 w-7 text-accent" />
+        <LogoMark className="h-7 w-auto" />
         <div className="min-w-0">
           <p className="truncate text-sm font-bold tracking-[0.16em] text-ink">
             {brand.wordmark}

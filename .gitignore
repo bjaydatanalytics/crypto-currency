@@ -13,3 +13,8 @@ npm-debug.log*
 .vercel
 next-env.d.ts
 tsconfig.tsbuildinfo
+
+# Catch-all for env files the specific rules above miss, e.g. `.env.production`.
+# `.env.example` is the one that must stay tracked — it is the template.
+.env*
+!.env.example

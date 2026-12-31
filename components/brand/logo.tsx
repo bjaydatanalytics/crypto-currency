@@ -1,43 +1,32 @@
 'use client'
 
+import Image from 'next/image'
 import Link from 'next/link'
 import { useBrand } from './brand-provider'
 import { cn } from '@/lib/utils'
 
 /**
- * Original abstract mark for the placeholder brand.
+ * The crest alone — gold lion on a shield.
  *
- * Two nested chevrons rising to the right, enclosed in a rounded square: a
- * neutral "growth" glyph drawn from scratch. Replace the paths (and `brand`
- * in lib/config.ts) when the real identity is supplied.
+ * Cropped from the supplied artwork by `scripts/build-logo-assets.mjs`, which
+ * also knocks the black backdrop out to transparency. Unlike the full lockup
+ * this is safe on any background: it is gold throughout, so it holds up on the
+ * white admin panel as well as the dark public site.
+ *
+ * Sized by height with an automatic width. The source is taller than it is
+ * wide (224x304), so a square `w-*`/`h-*` pair would squash the shield.
  */
 export function LogoMark({ className }: { className?: string }) {
   return (
-    <svg
-      viewBox="0 0 32 32"
-      fill="none"
+    <Image
+      src="/logo-mark.png"
+      alt=""
+      width={224}
+      height={304}
+      loading="eager"
       aria-hidden="true"
-      className={cn('h-8 w-8', className)}
-    >
-      <rect
-        x="0.75"
-        y="0.75"
-        width="30.5"
-        height="30.5"
-        rx="9"
-        stroke="currentColor"
-        strokeOpacity="0.28"
-        strokeWidth="1.5"
-      />
-      <path
-        d="M8 20.5L13.5 12.5L17.5 17.5L24 9"
-        stroke="currentColor"
-        strokeWidth="2.25"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle cx="24" cy="9" r="2.4" fill="currentColor" />
-    </svg>
+      className={cn('h-8 w-auto', className)}
+    />
   )
 }
 
@@ -60,11 +49,27 @@ export function Logo({ className, markOnly, href = '/' }: LogoProps) {
         className,
       )}
     >
-      <LogoMark className="h-8 w-8 shrink-0 text-accent" />
-      {!markOnly && (
-        <span className="text-[17px] font-bold tracking-[0.18em] text-ink">
-          {brand.wordmark}
-        </span>
+      {markOnly ? (
+        <LogoMark className="h-8 w-auto shrink-0" />
+      ) : (
+        /**
+         * The full lockup, wordmark included — so the brand's own typography
+         * is used rather than being approximated in the UI font.
+         *
+         * Only ever rendered on the dark theme. The "Investment" line is near
+         * white in the artwork and all but disappears against a pale surface,
+         * which is why the admin panel (`[data-panel]`, a light theme) uses
+         * `LogoMark` with its own text instead of this.
+         */
+        <Image
+          src="/logo-lockup.png"
+          alt=""
+          width={1104}
+          height={304}
+          loading="eager"
+          aria-hidden="true"
+          className="h-10 w-auto shrink-0"
+        />
       )}
     </Link>
   )
