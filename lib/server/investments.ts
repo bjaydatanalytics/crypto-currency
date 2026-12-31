@@ -347,8 +347,6 @@ export async function subscribeToPlan(input: {
         expectedReturn,
         totalAtMaturity: sumOf(input.amount, expectedReturn),
         maturesAt,
-        yieldSource: plan.yieldSource,
-        riskDisclosure: plan.riskDisclosure,
       })
     }
   } catch (error) {

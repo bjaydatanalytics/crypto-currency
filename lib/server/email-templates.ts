@@ -346,6 +346,13 @@ export function investmentReturnEmail(options: {
  *
  * No link, like every other account notification here: a message about your
  * money carrying a button to click is the shape of every phishing attempt.
+ *
+ * The plan's yield source and risk disclosure are deliberately not repeated
+ * here. Both are still frozen onto the contract in `investments`, both are
+ * still shown on the plan, and the customer has to tick `acceptedTerms`
+ * against them before any of this runs — this email simply does not restate
+ * them. The record of what was disclosed and agreed lives in the contract row
+ * and the audit entry, not in the mail.
  */
 export function investmentOpenedEmail(options: {
   brand: Brand
@@ -357,8 +364,6 @@ export function investmentOpenedEmail(options: {
   expectedReturn: string
   totalAtMaturity: string
   maturesAt: Date
-  yieldSource: string
-  riskDisclosure: string
 }): RenderedEmail {
   const {
     brand,
@@ -370,8 +375,6 @@ export function investmentOpenedEmail(options: {
     expectedReturn,
     totalAtMaturity,
     maturesAt,
-    yieldSource,
-    riskDisclosure,
   } = options
 
   const heading = 'Your investment has started'
@@ -411,11 +414,7 @@ export function investmentOpenedEmail(options: {
             ([label, value]) =>
               `<p style="margin:0 0 6px;color:${COLORS.muted};">${escapeHtml(label)}: <span style="color:${COLORS.ink};">${escapeHtml(value)}</span></p>`,
           )
-          .join('') +
-        `<p style="margin:16px 0 6px;color:${COLORS.muted};">How the return is generated: ` +
-        `<span style="color:${COLORS.ink};">${escapeHtml(yieldSource)}</span></p>` +
-        `<p style="margin:0;color:${COLORS.muted};">Risk: ` +
-        `<span style="color:${COLORS.ink};">${escapeHtml(riskDisclosure)}</span></p>`,
+          .join(''),
       footnote:
         'These terms are fixed for the life of this contract and will not change, ' +
         'even if the plan they came from is later edited. Keep this email as your record. ' +
@@ -428,9 +427,6 @@ export function investmentOpenedEmail(options: {
       `It is locked until the contract matures, when $${dollars(totalAtMaturity)} is credited to your balance.`,
       '',
       ...details.map(([label, value]) => `${label}: ${value}`),
-      '',
-      `How the return is generated: ${yieldSource}`,
-      `Risk: ${riskDisclosure}`,
       '',
       'These terms are fixed for the life of this contract and will not change,',
       'even if the plan they came from is later edited. Keep this email as your record.',

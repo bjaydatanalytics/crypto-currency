@@ -300,8 +300,6 @@ export async function sendInvestmentOpenedNotice(options: {
   expectedReturn: string
   totalAtMaturity: string
   maturesAt: Date
-  yieldSource: string
-  riskDisclosure: string
 }): Promise<MailResult> {
   try {
     const { to, ...terms } = options
