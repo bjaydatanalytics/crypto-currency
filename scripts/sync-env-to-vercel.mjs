@@ -49,7 +49,7 @@ if (!existsSync(ENV_FILE)) {
  * Minimal dotenv parse.
  *
  * Strips surrounding quotes, because a quoted MAIL_FROM pushed verbatim makes
- * every message's From header literally `"Nexora <no-reply@…>"` — which some
+ * every message's From header literally `"Premier Pioneer <no-reply@…>"` — which some
  * providers reject outright and others deliver with a mangled sender name.
  */
 function parseEnvFile(contents) {

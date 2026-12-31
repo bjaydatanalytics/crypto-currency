@@ -1,4 +1,4 @@
-# Nexora
+# Premier Pioneer
 
 A premium dark-theme digital asset platform: marketing site, investor dashboard and
 admin scaffolding, built with Next.js 15, React 19, TypeScript, Tailwind CSS,
@@ -137,7 +137,7 @@ NEXT_PUBLIC_SITE_URL=https://your-domain.com
 
 ```bash
 RESEND_API_KEY=                          # or SMTP_URL=
-MAIL_FROM="Nexora <no-reply@your-domain.com>"   # domain must be verified
+MAIL_FROM="Premier Pioneer <no-reply@your-domain.com>"   # domain must be verified
 MARKET_API_KEY=                          # CoinGecko
 NEXT_PUBLIC_LIVE_MARKET_DATA=true        # only once MARKET_API_KEY works
 ```
@@ -360,7 +360,7 @@ Preview both.
 | Variable | Notes |
 |---|---|
 | `RESEND_API_KEY` or `SMTP_URL` | Without one, no verification or reset email is ever delivered |
-| `MAIL_FROM` | `"Nexora <no-reply@your-domain.com>"` — the domain must be verified with your provider |
+| `MAIL_FROM` | `"Premier Pioneer <no-reply@your-domain.com>"` — the domain must be verified with your provider |
 | `MARKET_API_KEY` | CoinGecko |
 | `NEXT_PUBLIC_LIVE_MARKET_DATA` | `true` only once the key works |
 

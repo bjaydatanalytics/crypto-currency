@@ -27,7 +27,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const brand = await getBrand()
 
   return {
-  // `absolute` bypasses the root layout's "%s · Nexora" template, which would
+  // `absolute` bypasses the root layout's "%s · Premier Pioneer" template, which
   // otherwise render the brand twice in the home page's title tag.
   title: { absolute: `${brand.name} — ${brand.tagline}` },
   description: brand.description,

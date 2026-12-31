@@ -19,7 +19,7 @@ export const faqItems: FaqItem[] = [
   {
     question: 'What is the platform?',
     answer:
-      'Nexora is a digital asset platform for following markets, managing a portfolio and trading supported assets. This build is a demonstration environment: the prices, balances and transactions you see are sample data, and no real funds or orders are involved.',
+      'Premier Pioneer is a digital asset platform for following markets, managing a portfolio and trading supported assets. This build is a demonstration environment: the prices, balances and transactions you see are sample data, and no real funds or orders are involved.',
   },
   {
     question: 'How do I create an account?',

@@ -39,7 +39,7 @@ const dryRun = process.argv.includes('--dry-run')
  * contract the treasury cannot cover, so it cannot quietly become false.
  */
 const YIELD_SOURCE =
-  'Returns are funded from Nexora’s own proprietary trading revenue and capital reserves. ' +
+  'Returns are funded from Premier Pioneer’s own proprietary trading revenue and capital reserves. ' +
   'The firm trades its own capital on cryptocurrency markets, and the return promised by this plan ' +
   'is a fixed obligation of the business — it is owed in full on maturity whether or not that ' +
   'trading was profitable in any given period, and it is not a share of trading performance. ' +

@@ -1,8 +1,12 @@
 /**
  * Central brand + platform configuration.
  *
- * Everything that identifies the business lives here so the placeholder brand
- * ("NEXORA") can be swapped for the real one by editing a single file.
+ * Everything that identifies the business lives here, in one file.
+ *
+ * These are the compiled fallbacks, not the live values. `getBrand()` reads
+ * `site_settings` first and only falls back here when the row is missing or
+ * the database cannot be reached — so these must stay correct, because they
+ * are what renders on the worst day rather than the ordinary one.
  *
  * NOTE: Fields marked TODO_CLIENT are deliberately empty. They must be filled
  * with information the client has verified. Do not invent company addresses,
@@ -10,14 +14,14 @@
  */
 
 export const brand = {
-  name: 'Nexora',
-  wordmark: 'NEXORA',
+  name: 'Premier Pioneer',
+  wordmark: 'PREMIER PIONEER',
   tagline: 'Smarter digital asset investing',
   description:
     'Explore digital assets, monitor market movements and manage your portfolio through a modern financial platform.',
   /** Used for canonical URLs, sitemap and Open Graph. Override with NEXT_PUBLIC_SITE_URL. */
-  url: process.env.NEXT_PUBLIC_SITE_URL || 'https://nexora.example',
-  email: 'support@nexora.example', // TODO_CLIENT: replace with a monitored mailbox
+  url: process.env.NEXT_PUBLIC_SITE_URL || 'https://www.premierpioneerinvestment.com',
+  email: 'support@premierpioneerinvestment.com', // TODO_CLIENT: confirm this mailbox is monitored
   social: {
     x: '#',
     linkedin: '#',

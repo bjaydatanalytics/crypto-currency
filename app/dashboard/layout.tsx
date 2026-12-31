@@ -9,7 +9,7 @@ import { getAccountSummary } from '@/lib/server/account-summary'
 import { gateDashboard } from '@/lib/server/auth-gate'
 
 export const metadata: Metadata = {
-  title: { default: 'Dashboard', template: '%s · Dashboard · Nexora' },
+  title: { default: 'Dashboard', template: '%s · Dashboard · Premier Pioneer' },
   robots: { index: false, follow: false },
 }
 

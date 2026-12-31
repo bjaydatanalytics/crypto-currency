@@ -42,7 +42,7 @@ const schema = z.object({
    */
   RESEND_API_KEY: z.string().optional(),
   SMTP_URL: z.string().optional(),
-  /** Required once a transport is configured, e.g. "Nexora <no-reply@yourdomain>". */
+  /** Required once a transport is configured, e.g. "Premier Pioneer <no-reply@yourdomain>". */
   MAIL_FROM: z.string().optional(),
 
   /** Protects the cron endpoint that refreshes market data. */
