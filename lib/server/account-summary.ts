@@ -101,7 +101,7 @@ function groupUnits(rows: { assetId: string; total: string | null }[]): UnitsByA
 /* ------------------------------------------------------------------ */
 
 export async function getAccountSummary(userId: string): Promise<AccountSummary> {
-  const [balances, market, depositRows, withdrawalRows, investmentRows] = await Promise.all([
+  const [balances, market, depositRows, withdrawalRows, investmentRows, creditedInterestRows] = await Promise.all([
     getUserBalances(userId),
     getMarketQuotes(),
 
@@ -140,6 +140,31 @@ export async function getAccountSummary(userId: string): Promise<AccountSummary>
       .from(investments)
       .where(eq(investments.userId, userId))
       .groupBy(investments.assetId, investments.status),
+
+    /**
+     * Interest an operator credited by hand.
+     *
+     * Read from the ledger, because no contract produced it and there is
+     * therefore no `investments` row to sum. Without this the money would
+     * land in the spendable balance and the Interest card would not move —
+     * the customer would see their total go up with nothing saying why.
+     */
+    db
+      .select({
+        assetId: ledgerEntries.assetId,
+        total: sql<string>`coalesce(sum(${ledgerEntries.amount}), 0)::text`,
+      })
+      .from(ledgerEntries)
+      .innerJoin(ledgerTransactions, eq(ledgerTransactions.id, ledgerEntries.transactionId))
+      .innerJoin(ledgerAccounts, eq(ledgerAccounts.id, ledgerEntries.accountId))
+      .where(
+        and(
+          eq(ledgerAccounts.userId, userId),
+          eq(ledgerAccounts.type, 'user_available'),
+          eq(ledgerTransactions.type, 'interest_credit'),
+        ),
+      )
+      .groupBy(ledgerEntries.assetId),
   ])
 
   const priceByAsset = priceMapFrom(market.quotes)
@@ -168,9 +193,17 @@ export async function getAccountSummary(userId: string): Promise<AccountSummary>
         .map((row) => ({ assetId: row.assetId, total: row.principal })),
     )
 
-  const interestEarned = groupUnits(
-    investmentRows.map((row) => ({ assetId: row.assetId, total: row.earned })),
-  )
+  /**
+   * Matured contracts plus anything an operator credited by hand.
+   *
+   * Both are interest the customer has actually been paid, so both belong in
+   * the one figure. Keeping them apart would mean the Interest card disagreed
+   * with the balance it is meant to explain.
+   */
+  const interestEarned = groupUnits([
+    ...investmentRows.map((row) => ({ assetId: row.assetId, total: row.earned })),
+    ...creditedInterestRows.map((row) => ({ assetId: row.assetId, total: row.total })),
+  ])
 
   /**
    * Stale when something the customer holds has no live price behind it. A
@@ -257,7 +290,7 @@ export async function getRoiSeries(
         and(
           eq(ledgerAccounts.userId, userId),
           eq(ledgerAccounts.type, 'user_available'),
-          inArray(ledgerTransactions.type, ['investment_return']),
+          inArray(ledgerTransactions.type, ['investment_return', 'interest_credit']),
           gte(ledgerEntries.createdAt, since),
         ),
       )

@@ -20,6 +20,8 @@ export type NotificationKind =
   | 'deposit_approved'
   | 'deposit_rejected'
   | 'deposit_pending_review'
+  /** Interest an operator credited by hand, outside any contract. */
+  | 'interest_credited'
 
 export interface NotificationView {
   id: string

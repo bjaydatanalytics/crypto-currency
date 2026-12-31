@@ -71,6 +71,13 @@
       "when": 1797674048862,
       "tag": "0009_typical_sasquatch",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798716846491,
+      "tag": "0010_famous_ultragirl",
+      "breakpoints": true
     }
   ]
 }

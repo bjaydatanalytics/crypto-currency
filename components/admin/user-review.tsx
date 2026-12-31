@@ -1,7 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { Ban, RotateCcw, Search, ShieldAlert, Users } from 'lucide-react'
+import { Ban, Coins, RotateCcw, Search, ShieldAlert, Users } from 'lucide-react'
+import { CreditInterestDialog } from '@/components/admin/credit-interest-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardBody, CardHeader, CardTitle } from '@/components/ui/card'
@@ -60,6 +61,8 @@ export function UserReview({ currentAdminId }: { currentAdminId?: string }) {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('all')
+  /** The customer whose interest dialog is open, or null when it is closed. */
+  const [creditingUser, setCreditingUser] = useState<AdminUserRecord | null>(null)
 
   const load = useCallback(async () => {
     try {
@@ -214,6 +217,15 @@ export function UserReview({ currentAdminId }: { currentAdminId?: string }) {
                                   <Button
                                     size="sm"
                                     variant="ghost"
+                                    onClick={() => setCreditingUser(user)}
+                                    title="Credit interest from the treasury"
+                                  >
+                                    <Coins className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <span className="sr-only">Credit interest</span>
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
                                     onClick={() => toggleStatus(user)}
                                     title={
                                       user.status === 'active'
@@ -257,6 +269,9 @@ export function UserReview({ currentAdminId }: { currentAdminId?: string }) {
                       </div>
                       {!self && (
                         <div className="mt-3 flex flex-wrap gap-2">
+                          <Button size="sm" variant="ghost" onClick={() => setCreditingUser(user)}>
+                            Credit interest
+                          </Button>
                           <Button size="sm" variant="ghost" onClick={() => toggleStatus(user)}>
                             {user.status === 'active' ? 'Suspend' : 'Reinstate'}
                           </Button>
@@ -271,6 +286,11 @@ export function UserReview({ currentAdminId }: { currentAdminId?: string }) {
         </CardBody>
       </Card>
 
+      <CreditInterestDialog
+        user={creditingUser}
+        onClose={() => setCreditingUser(null)}
+        onCredited={() => void load()}
+      />
     </div>
   )
 }

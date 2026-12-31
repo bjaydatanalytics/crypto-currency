@@ -91,6 +91,15 @@ export const AuditAction = {
   /** The business putting its own money in to cover what it has promised. */
   TreasuryFunded: 'treasury.funded',
   /**
+   * An operator crediting interest by hand, outside any contract.
+   *
+   * Recorded separately from `investment.matured` because no contract decided
+   * the figure — a person did. That makes the actor, the amount and the stated
+   * reason the only record of why a customer's balance went up, so all three
+   * are kept here rather than left to be inferred from the ledger entry.
+   */
+  InterestCredited: 'interest.credited',
+  /**
    * Support.
    *
    * Recorded because a support transcript is evidence in a dispute. Who

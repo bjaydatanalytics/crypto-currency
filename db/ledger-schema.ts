@@ -80,6 +80,20 @@ export const ledgerTxTypeEnum = pgEnum('ledger_tx_type', [
   'investment_return',
   /** An operator putting real money into the treasury so returns can be paid. */
   'treasury_funding',
+  /**
+   * Interest an operator credits by hand, outside any contract.
+   *
+   * Funded from `platform_treasury`, exactly like `investment_return` — a
+   * manual credit is still a promise being paid, and paying one from nowhere
+   * would defeat the control the treasury account exists to enforce.
+   *
+   * A distinct type rather than reuse of `investment_return`, because these
+   * two answer different questions. A return is the settlement of a contract
+   * with a principal, a rate and a term behind it; this is an operator
+   * deciding to pay something. Collapsing them would make it impossible to
+   * tell, from the ledger alone, which payouts the platform actually owed.
+   */
+  'interest_credit',
 ])
 
 export const depositStatusEnum = pgEnum('deposit_status', [

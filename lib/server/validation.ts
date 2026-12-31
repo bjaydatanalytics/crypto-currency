@@ -353,6 +353,29 @@ const txHashSchema = z
   .max(128)
   .regex(/^[\w:-]+$/, 'A transaction hash has no spaces or punctuation.')
 
+/**
+ * An operator crediting interest to a customer by hand.
+ *
+ * `cashAmountSchema`, not `decimalAmountSchema`: this lands in a customer's
+ * spendable dollar balance, and a figure carrying fractions of a cent produces
+ * a balance that can never be withdrawn down to zero.
+ *
+ * `reason` is required, and not merely a free-text note. Nothing else explains
+ * why this money appeared — there is no contract, rate or term behind it, so
+ * without a stated reason the audit trail records that someone was paid and
+ * not why. It is shown to the customer in the notification, which is also why
+ * it cannot be blank.
+ */
+export const creditInterestSchema = z.object({
+  amount: cashAmountSchema,
+  reason: z
+    .string()
+    .trim()
+    .min(4, 'Say why this interest is being credited — the customer is told.')
+    .max(200),
+  idempotencyKey: z.string().trim().min(8).max(200),
+})
+
 export const recordDepositSchema = z.object({
   userId: z.string().uuid('Choose a user.'),
   assetId: z.string().trim().min(1).max(32).toLowerCase(),

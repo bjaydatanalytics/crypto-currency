@@ -1,0 +1,1 @@
+ALTER TYPE "public"."ledger_tx_type" ADD VALUE 'interest_credit';
